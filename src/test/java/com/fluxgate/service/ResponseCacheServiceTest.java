@@ -32,7 +32,7 @@ class ResponseCacheServiceTest {
         headers.set("Content-Type", "application/json");
         byte[] body = "{\"message\":\"hello\"}".getBytes(StandardCharsets.UTF_8);
 
-        cacheService.put("GET:/hello", 200, headers, body, "http://localhost:8081");
+        cacheService.put("GET:/hello", new ResponseCacheService.CacheEntry(200, headers, body, "http://localhost:8081", 0));
 
         Optional<CachedResponse> cachedOpt = cacheService.get("GET:/hello");
         assertTrue(cachedOpt.isPresent());
@@ -58,9 +58,9 @@ class ResponseCacheServiceTest {
         HttpHeaders headers = new HttpHeaders();
         byte[] body = "test".getBytes(StandardCharsets.UTF_8);
 
-        cacheService.put("GET:/users/42", 200, headers, body, "http://backend-1");
-        cacheService.put("GET:/users/42?details=true", 200, headers, body, "http://backend-1");
-        cacheService.put("GET:/products/10", 200, headers, body, "http://backend-2");
+        cacheService.put("GET:/users/42", new ResponseCacheService.CacheEntry(200, headers, body, "http://backend-1", 0));
+        cacheService.put("GET:/users/42?details=true", new ResponseCacheService.CacheEntry(200, headers, body, "http://backend-1", 0));
+        cacheService.put("GET:/products/10", new ResponseCacheService.CacheEntry(200, headers, body, "http://backend-2", 0));
 
         assertEquals(3, cacheService.getEntriesCount());
 
@@ -73,8 +73,8 @@ class ResponseCacheServiceTest {
     @Test
     void testClearPurge() {
         HttpHeaders headers = new HttpHeaders();
-        cacheService.put("GET:/a", 200, headers, new byte[0], "backend");
-        cacheService.put("GET:/b", 200, headers, new byte[0], "backend");
+        cacheService.put("GET:/a", new ResponseCacheService.CacheEntry(200, headers, new byte[0], "backend", 0));
+        cacheService.put("GET:/b", new ResponseCacheService.CacheEntry(200, headers, new byte[0], "backend", 0));
 
         assertEquals(2, cacheService.getEntriesCount());
 
@@ -86,7 +86,7 @@ class ResponseCacheServiceTest {
     void testCacheDisabledToggle() {
         cacheService.setEnabled(false);
         HttpHeaders headers = new HttpHeaders();
-        cacheService.put("GET:/hello", 200, headers, new byte[0], "backend");
+        cacheService.put("GET:/hello", new ResponseCacheService.CacheEntry(200, headers, new byte[0], "backend", 0));
 
         assertFalse(cacheService.get("GET:/hello").isPresent());
     }
@@ -94,7 +94,7 @@ class ResponseCacheServiceTest {
     @Test
     void testStatsReporting() {
         HttpHeaders headers = new HttpHeaders();
-        cacheService.put("GET:/hello", 200, headers, "{\"ok\":true}".getBytes(StandardCharsets.UTF_8), "backend");
+        cacheService.put("GET:/hello", new ResponseCacheService.CacheEntry(200, headers, "{\"ok\":true}".getBytes(StandardCharsets.UTF_8), "backend", 0));
 
         // 1 hit, 1 miss
         cacheService.get("GET:/hello");

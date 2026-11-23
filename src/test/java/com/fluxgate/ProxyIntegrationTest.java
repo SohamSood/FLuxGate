@@ -1,5 +1,6 @@
 package com.fluxgate;
 
+import com.fluxgate.model.BackendServer;
 import com.fluxgate.service.BackendRegistry;
 import com.fluxgate.service.HealthCheckService;
 import com.fluxgate.strategy.RoundRobinStrategy;
@@ -226,7 +227,15 @@ class ProxyIntegrationTest {
         assertEquals("UP", healthResp.getBody().get("status"));
         assertEquals("FluxGate", healthResp.getBody().get("service"));
 
-        ResponseEntity<Map> statusResp = restTemplate.getForEntity(getBaseUrl() + "/fluxgate/status", Map.class);
+        // /fluxgate/status is a management endpoint and requires the admin token.
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Admin-Token", "test-admin-token-123");
+        ResponseEntity<Map> statusResp = restTemplate.exchange(
+                getBaseUrl() + "/fluxgate/status",
+                HttpMethod.GET,
+                new HttpEntity<>(headers),
+                Map.class
+        );
         assertEquals(HttpStatus.OK, statusResp.getStatusCode());
         assertEquals("ROUND_ROBIN", statusResp.getBody().get("strategy"));
         assertEquals(3, (int) statusResp.getBody().get("totalCount"));
@@ -335,5 +344,29 @@ class ProxyIntegrationTest {
 
         ResponseEntity<String> unblockedResp = restTemplate.getForEntity(getBaseUrl() + "/api/echo", String.class);
         assertEquals(HttpStatus.OK, unblockedResp.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Deregistering a backend removes its circuit breaker state to prevent memory leaks")
+    void testDeregisterBackendRemovesCircuitBreakerState() {
+        String url = "http://cleanup-backend:9999";
+        backendRegistry.registerBackend(url);
+
+        // Create and trip the circuit breaker for this backend
+        circuitBreakerManager.getCircuitBreaker(url);
+        circuitBreakerManager.trip(url, "Pre-deregistration outage");
+        assertFalse(circuitBreakerManager.allowRequest(url));
+
+        // Simulate the controller's deregistration cleanup
+        String sanitized = BackendServer.sanitizeUrl(url);
+        boolean removed = backendRegistry.deregisterBackend(sanitized);
+        assertTrue(removed);
+        circuitBreakerManager.removeBreaker(sanitized);
+
+        // Breaker state should be gone; a fresh lookup returns CLOSED
+        assertTrue(circuitBreakerManager.allowRequest(sanitized));
+        // The cleanup backend is removed; the 3 mock backends from @BeforeEach remain
+        assertFalse(backendRegistry.findByUrl(sanitized).isPresent());
+        assertEquals(3, backendRegistry.size());
     }
 }

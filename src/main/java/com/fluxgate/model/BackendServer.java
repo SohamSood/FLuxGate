@@ -17,6 +17,7 @@ public class BackendServer {
     private final AtomicLong totalRequests;
     private final AtomicLong activeRequests;
     private final AtomicInteger weight;
+    private final AtomicBoolean draining;
     private volatile long lastCheckedAt;
     private volatile String lastFailureReason;
 
@@ -37,6 +38,7 @@ public class BackendServer {
         this.totalRequests = new AtomicLong(0);
         this.activeRequests = new AtomicLong(0);
         this.weight = new AtomicInteger(Math.max(1, weight));
+        this.draining = new AtomicBoolean(false);
         this.lastCheckedAt = System.currentTimeMillis();
     }
 
@@ -55,6 +57,14 @@ public class BackendServer {
 
     public boolean isHealthy() {
         return healthy.get();
+    }
+
+    public boolean isDraining() {
+        return draining.get();
+    }
+
+    public void setDraining(boolean draining) {
+        this.draining.set(draining);
     }
 
     public void markHealthy() {

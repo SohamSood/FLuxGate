@@ -28,6 +28,7 @@ public class FluxGateProperties {
     private CircuitBreaker circuitBreaker = new CircuitBreaker();
     private Coalescing coalescing = new Coalescing();
     private Security security = new Security();
+    private Affinity affinity = new Affinity();
 
     public List<String> getBackends() {
         return backends;
@@ -101,6 +102,14 @@ public class FluxGateProperties {
         this.security = security;
     }
 
+    public Affinity getAffinity() {
+        return affinity;
+    }
+
+    public void setAffinity(Affinity affinity) {
+        this.affinity = affinity;
+    }
+
     public static class DemoBackends {
         private boolean enabled = true;
 
@@ -155,6 +164,7 @@ public class FluxGateProperties {
     public static class Proxy {
         private int connectTimeoutMs = 3000;
         private int readTimeoutMs = 10000;
+        private int maxResponseSizeBytes = 10 * 1024 * 1024; // 10MB default buffer limit to prevent OOM
 
         public int getConnectTimeoutMs() {
             return connectTimeoutMs;
@@ -170,6 +180,14 @@ public class FluxGateProperties {
 
         public void setReadTimeoutMs(int readTimeoutMs) {
             this.readTimeoutMs = readTimeoutMs;
+        }
+
+        public int getMaxResponseSizeBytes() {
+            return maxResponseSizeBytes;
+        }
+
+        public void setMaxResponseSizeBytes(int maxResponseSizeBytes) {
+            this.maxResponseSizeBytes = maxResponseSizeBytes;
         }
     }
 
@@ -297,6 +315,19 @@ public class FluxGateProperties {
         private boolean enabled = true;
         private List<String> blockedIps = new ArrayList<>();
         private List<String> allowedIps = new ArrayList<>();
+        /**
+         * Trusted proxy addresses or CIDR ranges (e.g. "10.0.0.0/8", "192.168.1.100").
+         * When empty, X-Forwarded-For is never trusted and the direct remote address is used.
+         */
+        private List<String> trustedProxies = new ArrayList<>();
+
+        /**
+         * Admin authentication token for management endpoints (/fluxgate/*).
+         * When set, all management operations require the {@code X-Admin-Token} header.
+         * Configure via the {@code FLUXGATE_ADMIN_TOKEN} environment variable.
+         * Never hardcode a value here.
+         */
+        private String adminToken;
 
         public boolean isEnabled() {
             return enabled;
@@ -320,6 +351,52 @@ public class FluxGateProperties {
 
         public void setAllowedIps(List<String> allowedIps) {
             this.allowedIps = allowedIps;
+        }
+
+        public List<String> getTrustedProxies() {
+            return trustedProxies;
+        }
+
+        public void setTrustedProxies(List<String> trustedProxies) {
+            this.trustedProxies = trustedProxies != null ? trustedProxies : new ArrayList<>();
+        }
+
+        public String getAdminToken() {
+            return adminToken;
+        }
+
+        public void setAdminToken(String adminToken) {
+            this.adminToken = adminToken;
+        }
+    }
+
+    public static class Affinity {
+        private boolean enabled = false;
+        private String cookieName = "FLUXGATE_AFFINITY";
+        private int maxAgeSeconds = 86400;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getCookieName() {
+            return cookieName;
+        }
+
+        public void setCookieName(String cookieName) {
+            this.cookieName = cookieName;
+        }
+
+        public int getMaxAgeSeconds() {
+            return maxAgeSeconds;
+        }
+
+        public void setMaxAgeSeconds(int maxAgeSeconds) {
+            this.maxAgeSeconds = maxAgeSeconds;
         }
     }
 }

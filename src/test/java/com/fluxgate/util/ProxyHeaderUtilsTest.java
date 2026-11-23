@@ -1,6 +1,7 @@
 package com.fluxgate.util;
 
 import com.fluxgate.model.BackendServer;
+import com.fluxgate.model.CacheStatus;
 import com.fluxgate.model.CachedResponse;
 import com.fluxgate.model.ProxyResponse;
 import com.fluxgate.model.RateLimitResult;
@@ -11,31 +12,58 @@ import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProxyHeaderUtilsTest {
 
     @Test
-    @DisplayName("Should extract client IP from X-Forwarded-For first entry")
+    @DisplayName("Should extract client IP from X-Forwarded-For first entry when remote sender is trusted")
     void testExtractClientIpFromXForwardedFor() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("X-Forwarded-For", "203.0.113.195, 70.41.3.18, 150.172.238.178");
         request.setRemoteAddr("127.0.0.1");
 
-        String ip = ProxyHeaderUtils.extractClientIp(request);
+        Set<String> trusted = Set.of("127.0.0.1");
+        String ip = ProxyHeaderUtils.extractClientIp(request, trusted);
         assertEquals("203.0.113.195", ip);
     }
 
     @Test
-    @DisplayName("Should extract client IP from X-Real-IP if X-Forwarded-For is absent")
+    @DisplayName("Should NOT trust X-Forwarded-For from an untrusted sender (IP spoofing protection)")
+    void testExtractClientIpIgnoresSpoofedXForwardedFor() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        // Client attempts to spoof its IP via X-Forwarded-For
+        request.addHeader("X-Forwarded-For", "8.8.8.8");
+        request.setRemoteAddr("192.168.1.50");
+
+        // No trusted proxies configured -> X-Forwarded-For must be ignored
+        String ip = ProxyHeaderUtils.extractClientIp(request, Set.of());
+        assertEquals("192.168.1.50", ip);
+    }
+
+    @Test
+    @DisplayName("Should extract client IP from X-Real-IP when remote sender is trusted")
     void testExtractClientIpFromXRealIp() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("X-Real-IP", "198.51.100.1");
         request.setRemoteAddr("127.0.0.1");
 
-        String ip = ProxyHeaderUtils.extractClientIp(request);
+        Set<String> trusted = Set.of("127.0.0.1");
+        String ip = ProxyHeaderUtils.extractClientIp(request, trusted);
         assertEquals("198.51.100.1", ip);
+    }
+
+    @Test
+    @DisplayName("Should NOT trust X-Real-IP from an untrusted sender")
+    void testExtractClientIpIgnoresSpoofedXRealIp() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("X-Real-IP", "198.51.100.1");
+        request.setRemoteAddr("192.168.1.50");
+
+        String ip = ProxyHeaderUtils.extractClientIp(request, Set.of());
+        assertEquals("192.168.1.50", ip);
     }
 
     @Test
@@ -46,6 +74,30 @@ class ProxyHeaderUtilsTest {
 
         String ip = ProxyHeaderUtils.extractClientIp(request);
         assertEquals("192.168.1.50", ip);
+    }
+
+    @Test
+    @DisplayName("Should trust X-Forwarded-For when sender matches a trusted CIDR range")
+    void testExtractClientIpTrustedCidrRange() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("X-Forwarded-For", "10.10.10.10");
+        request.setRemoteAddr("10.0.0.5");
+
+        Set<String> trusted = Set.of("10.0.0.0/8");
+        String ip = ProxyHeaderUtils.extractClientIp(request, trusted);
+        assertEquals("10.10.10.10", ip);
+    }
+
+    @Test
+    @DisplayName("Should NOT trust X-Forwarded-For when sender is outside trusted CIDR range")
+    void testExtractClientIpUntrustedCidrRange() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("X-Forwarded-For", "8.8.8.8");
+        request.setRemoteAddr("172.16.0.5");
+
+        Set<String> trusted = Set.of("10.0.0.0/8");
+        String ip = ProxyHeaderUtils.extractClientIp(request, trusted);
+        assertEquals("172.16.0.5", ip);
     }
 
     @Test
@@ -141,10 +193,11 @@ class ProxyHeaderUtilsTest {
         ProxyResponse proxyResp = new ProxyResponse(200, new HttpHeaders(), new byte[0], 42);
         RateLimitResult rateLimitResult = new RateLimitResult(true, 59, 60, 0, "10.0.0.1");
 
-        HttpHeaders headers = ProxyHeaderUtils.createProxiedResponseHeaders(
-                proxyResp, "MISS", false, 0, rateLimitResult,
+        ProxyHeaderUtils.ResponseEnrichment enrichment = new ProxyHeaderUtils.ResponseEnrichment(
+                CacheStatus.MISS, false, 0, rateLimitResult,
                 "CLOSED", 1, "http://bad-backend:8081", "http://good-backend:8082", "req-xyz"
         );
+        HttpHeaders headers = ProxyHeaderUtils.createProxiedResponseHeaders(proxyResp, enrichment);
 
         assertEquals("MISS", headers.getFirst("X-Cache"));
         assertEquals("false", headers.getFirst("X-Coalesced"));

@@ -103,6 +103,16 @@ public class CircuitBreakerManager {
         log.info("[CIRCUIT-BREAKER] All registered circuit breakers reset to CLOSED.");
     }
 
+    /**
+     * Removes the circuit breaker state for a backend that has been deregistered,
+     * preventing unbounded growth of the breakers map under backend churn.
+     */
+    public void removeBreaker(String backendUrl) {
+        if (backendUrl != null) {
+            breakers.remove(backendUrl);
+        }
+    }
+
     public int getGlobalFailovers() {
         return globalFailovers.get();
     }

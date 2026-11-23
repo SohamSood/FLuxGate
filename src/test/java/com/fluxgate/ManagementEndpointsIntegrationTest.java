@@ -1,19 +1,33 @@
 package com.fluxgate;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.*;
+import org.springframework.http.HttpEntity;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.ClientHttpRequestInterceptor;
+import org.springframework.http.client.ClientHttpRequestExecution;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.web.client.DefaultResponseErrorHandler;
 
+import java.io.IOException;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ManagementEndpointsIntegrationTest {
+
+    private static final String ADMIN_TOKEN = "test-admin-token-123";
 
     @LocalServerPort
     private int port;
@@ -23,6 +37,19 @@ class ManagementEndpointsIntegrationTest {
 
     private String getBaseUrl() {
         return "http://localhost:" + port;
+    }
+
+    @BeforeEach
+    void attachAdminToken() {
+        // Attach the admin token to every request so authenticated tests pass.
+        var underlying = restTemplate.getRestTemplate();
+        if (underlying.getInterceptors().isEmpty()) {
+            underlying.getInterceptors().add((ClientHttpRequestInterceptor)
+                    (request, body, execution) -> {
+                        request.getHeaders().add("X-Admin-Token", ADMIN_TOKEN);
+                        return execution.execute(request, body);
+                    });
+        }
     }
 
     @Test
@@ -151,5 +178,88 @@ class ManagementEndpointsIntegrationTest {
         assertTrue(response.getHeaders().getContentType().toString().contains("text/html"));
         assertTrue(response.getBody().contains("FluxGate"));
         assertTrue(response.getBody().contains("Dashboard"));
+    }
+
+    // -----------------------------------------------------------------------
+    // Unauthenticated access must be rejected on protected management endpoints
+    // -----------------------------------------------------------------------
+
+    private RestTemplate unauthenticatedTemplate() {
+        RestTemplate template = new RestTemplate();
+        template.setErrorHandler(new DefaultResponseErrorHandler() {
+            @Override
+            public void handleError(ClientHttpResponse response) throws IOException {
+                // Do not throw; let the caller inspect the status code.
+            }
+        });
+        return template;
+    }
+
+    @Test
+    @DisplayName("Unauthenticated GET /fluxgate/strategy returns 401")
+    void testUnauthenticatedStrategyReturns401() {
+        ResponseEntity<String> response = unauthenticatedTemplate()
+                .getForEntity(getBaseUrl() + "/fluxgate/strategy", String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Unauthenticated POST /fluxgate/strategy returns 401")
+    void testUnauthenticatedStrategyChangeReturns401() {
+        ResponseEntity<String> response = unauthenticatedTemplate()
+                .postForEntity(getBaseUrl() + "/fluxgate/strategy?name=RANDOM", null, String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Unauthenticated DELETE /fluxgate/cache returns 401")
+    void testUnauthenticatedCachePurgeReturns401() {
+        HttpHeaders headers = new HttpHeaders();
+        ResponseEntity<String> response = unauthenticatedTemplate()
+                .exchange(getBaseUrl() + "/fluxgate/cache", HttpMethod.DELETE,
+                        new HttpEntity<>(headers), String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Unauthenticated POST /fluxgate/circuit-breakers/trip returns 401")
+    void testUnauthenticatedCircuitTripReturns401() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<String> entity = new HttpEntity<>(
+                "{\"url\":\"http://localhost:8081\",\"reason\":\"test\"}", headers
+        );
+        ResponseEntity<String> response = unauthenticatedTemplate()
+                .postForEntity(getBaseUrl() + "/fluxgate/circuit-breakers/trip", entity, String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Unauthenticated POST /fluxgate/ip-filter/block returns 401")
+    void testUnauthenticatedIpBlockReturns401() {
+        ResponseEntity<String> response = unauthenticatedTemplate()
+                .postForEntity(getBaseUrl() + "/fluxgate/ip-filter/block?ip=1.2.3.4", null, String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Unauthenticated POST /fluxgate/backends returns 401")
+    void testUnauthenticatedBackendRegistrationReturns401() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<String> entity = new HttpEntity<>(
+                "{\"url\":\"http://localhost:9999\"}", headers
+        );
+        ResponseEntity<String> response = unauthenticatedTemplate()
+                .postForEntity(getBaseUrl() + "/fluxgate/backends", entity, String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Health probe remains accessible without admin token")
+    void testHealthProbeAccessibleWithoutToken() {
+        ResponseEntity<String> response = unauthenticatedTemplate()
+                .getForEntity(getBaseUrl() + "/fluxgate/health", String.class);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
     }
 }

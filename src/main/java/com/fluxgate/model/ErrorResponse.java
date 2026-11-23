@@ -23,11 +23,4 @@ public record ErrorResponse(
     public ErrorResponse(int status, String error, String message, String path, String backend) {
         this(Instant.now(), status, error, message, path, backend);
     }
-
-    public Instant getTimestamp() { return timestamp; }
-    public int getStatus() { return status; }
-    public String getError() { return error; }
-    public String getMessage() { return message; }
-    public String getPath() { return path; }
-    public String getBackend() { return backend; }
 }

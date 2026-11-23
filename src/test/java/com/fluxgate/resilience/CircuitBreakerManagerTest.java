@@ -68,4 +68,18 @@ class CircuitBreakerManagerTest {
         assertEquals(1L, telemetry.get("closedCircuits"));
         assertEquals(1, telemetry.get("totalFailovers"));
     }
+
+    @Test
+    @DisplayName("removeBreaker deletes state for a deregistered backend")
+    void testRemoveBreaker() {
+        String url = "http://backend:8081";
+        manager.getCircuitBreaker(url); // creates breaker
+        manager.trip(url, "Outage");
+        assertFalse(manager.allowRequest(url));
+
+        manager.removeBreaker(url);
+
+        // After removal, a fresh breaker is created in CLOSED state
+        assertTrue(manager.allowRequest(url));
+    }
 }

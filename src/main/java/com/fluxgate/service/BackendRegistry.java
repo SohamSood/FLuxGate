@@ -40,14 +40,14 @@ public class BackendRegistry {
     /**
      * Registers a new backend URL if not already present, with default weight 1.
      */
-    public synchronized BackendServer registerBackend(String rawUrl) {
+    public BackendServer registerBackend(String rawUrl) {
         return registerBackend(rawUrl, 1);
     }
 
     /**
      * Registers a new backend URL with configured weight if not already present.
      */
-    public synchronized BackendServer registerBackend(String rawUrl, int weight) {
+    public BackendServer registerBackend(String rawUrl, int weight) {
         if (rawUrl == null || rawUrl.isBlank()) {
             throw new IllegalArgumentException("Backend URL cannot be blank");
         }
@@ -67,7 +67,7 @@ public class BackendRegistry {
     /**
      * Updates the weight of an existing registered backend.
      */
-    public synchronized boolean setBackendWeight(String rawUrl, int weight) {
+    public boolean setBackendWeight(String rawUrl, int weight) {
         Optional<BackendServer> opt = findByUrl(rawUrl);
         if (opt.isPresent()) {
             opt.get().setWeight(weight);
@@ -80,7 +80,7 @@ public class BackendRegistry {
     /**
      * Deregisters a backend by its URL.
      */
-    public synchronized boolean deregisterBackend(String rawUrl) {
+    public boolean deregisterBackend(String rawUrl) {
         if (rawUrl == null || rawUrl.isBlank()) {
             return false;
         }
@@ -97,7 +97,20 @@ public class BackendRegistry {
     }
 
     public List<BackendServer> getHealthyBackends() {
-        return backends.stream().filter(BackendServer::isHealthy).toList();
+        return backends.stream().filter(b -> b.isHealthy() && !b.isDraining()).toList();
+    }
+
+    /**
+     * Sets the draining status of a backend for zero-downtime maintenance.
+     */
+    public boolean setBackendDraining(String rawUrl, boolean draining) {
+        Optional<BackendServer> opt = findByUrl(rawUrl);
+        if (opt.isPresent()) {
+            opt.get().setDraining(draining);
+            log.info("Backend {} draining mode set to {}", opt.get().getUrl(), draining);
+            return true;
+        }
+        return false;
     }
 
     public Optional<BackendServer> findByUrl(String url) {
@@ -115,7 +128,7 @@ public class BackendRegistry {
     /**
      * Clears all registered backends (useful for test isolation).
      */
-    public synchronized void clear() {
+    public void clear() {
         backends.clear();
         log.info("Cleared all backends from registry");
     }

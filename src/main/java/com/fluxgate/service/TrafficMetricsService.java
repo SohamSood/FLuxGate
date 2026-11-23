@@ -1,5 +1,6 @@
 package com.fluxgate.service;
 
+import com.fluxgate.model.CacheStatus;
 import com.fluxgate.model.RequestLogEntry;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +34,7 @@ public class TrafficMetricsService {
      */
     public void record(String clientIp, String method, String path,
                        String targetBackend, int statusCode, long latencyMs, boolean rateLimited) {
-        String defaultStatus = rateLimited ? "THROTTLED" : "BYPASS";
+        CacheStatus defaultStatus = rateLimited ? CacheStatus.THROTTLED : CacheStatus.BYPASS;
         record(clientIp, method, path, targetBackend, statusCode, latencyMs, rateLimited, defaultStatus);
     }
 
@@ -42,14 +43,14 @@ public class TrafficMetricsService {
      */
     public void record(String clientIp, String method, String path,
                        String targetBackend, int statusCode, long latencyMs, boolean rateLimited,
-                       String cacheStatus) {
+                       CacheStatus cacheStatus) {
 
         totalRequests.incrementAndGet();
         totalLatencyMs.addAndGet(Math.max(0, latencyMs));
 
-        if ("HIT".equalsIgnoreCase(cacheStatus)) {
+        if (cacheStatus == CacheStatus.HIT) {
             totalCacheHits.incrementAndGet();
-        } else if ("COALESCED".equalsIgnoreCase(cacheStatus)) {
+        } else if (cacheStatus == CacheStatus.COALESCED) {
             totalCoalesced.incrementAndGet();
         }
 

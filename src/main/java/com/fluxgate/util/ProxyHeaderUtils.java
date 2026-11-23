@@ -1,6 +1,7 @@
 package com.fluxgate.util;
 
 import com.fluxgate.model.BackendServer;
+import com.fluxgate.model.CacheStatus;
 import com.fluxgate.model.CachedResponse;
 import com.fluxgate.model.ProxyResponse;
 import com.fluxgate.model.RateLimitResult;
@@ -38,19 +39,115 @@ public final class ProxyHeaderUtils {
     );
 
     /**
-     * Resolves the client IP from standard proxy headers (X-Forwarded-For, X-Real-IP)
-     * with fallback to socket remote address.
+     * Resolves the client IP. By default (no trusted proxies configured), the direct
+     * socket remote address is returned and {@code X-Forwarded-For} / {@code X-Real-IP}
+     * are never trusted, preventing IP spoofing.
+     *
+     * @param request the incoming HTTP request
+     * @return the verified client IP address
      */
     public static String extractClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
-            return xForwardedFor.split(",")[0].trim();
+        return extractClientIp(request, Set.of());
+    }
+
+    /**
+     * Resolves the client IP, trusting proxy headers only when the immediate connection
+     * originates from a configured trusted proxy. This prevents a client from spoofing
+     * {@code X-Forwarded-For} to bypass rate limiting or IP filtering.
+     *
+     * @param request        the incoming HTTP request
+     * @param trustedProxies trusted proxy addresses or CIDR ranges (may be empty)
+     * @return the verified client IP address
+     */
+    public static String extractClientIp(HttpServletRequest request, Set<String> trustedProxies) {
+        String remoteAddr = request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
+
+        // Only trust forwarded headers when the direct sender is a known, trusted proxy.
+        if (isTrustedProxy(remoteAddr, trustedProxies)) {
+            String xForwardedFor = request.getHeader("X-Forwarded-For");
+            if (xForwardedFor != null && !xForwardedFor.isBlank()) {
+                // X-Forwarded-For format: client, proxy1, proxy2 (left to right)
+                String clientIp = xForwardedFor.split(",")[0].trim();
+                if (clientIp != null && !clientIp.isEmpty()) {
+                    return clientIp;
+                }
+            }
+            String realIp = request.getHeader("X-Real-IP");
+            if (realIp != null && !realIp.isBlank()) {
+                return realIp.trim();
+            }
         }
-        String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
+
+        return remoteAddr;
+    }
+
+    /**
+     * Determines whether an IP address is a trusted proxy based on exact matches or CIDR ranges.
+     */
+    public static boolean isTrustedProxy(String ip, Set<String> trustedProxies) {
+        if (ip == null || ip.isBlank() || trustedProxies == null || trustedProxies.isEmpty()) {
+            return false;
         }
-        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
+        for (String entry : trustedProxies) {
+            if (entry == null || entry.isBlank()) {
+                continue;
+            }
+            String trimmed = entry.trim();
+            if (trimmed.contains("/")) {
+                if (isIpInCidr(ip, trimmed)) {
+                    return true;
+                }
+            } else if (trimmed.equalsIgnoreCase(ip)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isIpInCidr(String ip, String cidr) {
+        String[] parts = cidr.split("/", 2);
+        if (parts.length != 2) {
+            return false;
+        }
+        String network = parts[0].trim();
+        int prefix;
+        try {
+            prefix = Integer.parseInt(parts[1].trim());
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        if (prefix < 0 || prefix > 32) {
+            return false;
+        }
+
+        long ipLong = ipToLong(ip);
+        long netLong = ipToLong(network);
+        if (ipLong == -1L || netLong == -1L) {
+            return false;
+        }
+
+        long mask = (prefix == 0) ? 0L : (~0L << (32 - prefix));
+        return (ipLong & mask) == (netLong & mask);
+    }
+
+    private static long ipToLong(String ip) {
+        try {
+            String[] octets = ip.split("\\.");
+            if (octets.length != 4) {
+                return -1L;
+            }
+            long result = 0;
+            for (String octet : octets) {
+                int val = Integer.parseInt(octet.trim());
+                if (val < 0 || val > 255) {
+                    return -1L;
+                }
+                result = (result << 8) | val;
+            }
+            return result;
+        } catch (NumberFormatException e) {
+            return -1L;
+        }
     }
 
     /**
@@ -230,51 +327,41 @@ public final class ProxyHeaderUtils {
     }
 
     /**
-     * Enriches upstream proxy response headers with telemetry, cache status, and routing metadata.
+     * Metadata for enriching a proxied response with telemetry, cache status, and routing headers.
+     * Groups the enrichment parameters into a single cohesive object.
      */
-    public static HttpHeaders createProxiedResponseHeaders(
-            ProxyResponse proxyResponse,
-            String cacheStatus,
-            boolean wasCoalesced,
-            int waiterCount,
-            RateLimitResult rateLimitResult,
-            String circuitBreakerState,
-            int failoverAttempts,
-            String failoverOrigin,
-            String originBackend) {
-        return createProxiedResponseHeaders(
-                proxyResponse, cacheStatus, wasCoalesced, waiterCount,
-                rateLimitResult, circuitBreakerState, failoverAttempts,
-                failoverOrigin, originBackend, null
-        );
-    }
-
-    public static HttpHeaders createProxiedResponseHeaders(
-            ProxyResponse proxyResponse,
-            String cacheStatus,
-            boolean wasCoalesced,
+    public record ResponseEnrichment(
+            CacheStatus cacheStatus,
+            boolean coalesced,
             int waiterCount,
             RateLimitResult rateLimitResult,
             String circuitBreakerState,
             int failoverAttempts,
             String failoverOrigin,
             String originBackend,
-            String requestId) {
+            String requestId
+    ) {
+    }
 
+    /**
+     * Enriches upstream proxy response headers with telemetry, cache status, and routing metadata.
+     */
+    public static HttpHeaders createProxiedResponseHeaders(ProxyResponse proxyResponse,
+                                                           ResponseEnrichment enrichment) {
         HttpHeaders responseHeaders = new HttpHeaders();
         responseHeaders.addAll(proxyResponse.getHeaders());
-        responseHeaders.set("X-Cache", cacheStatus);
-        responseHeaders.set("X-Coalesced", String.valueOf(wasCoalesced));
-        responseHeaders.set("X-Coalesced-Waiters", String.valueOf(waiterCount));
-        responseHeaders.set("X-RateLimit-Limit", String.valueOf(rateLimitResult.getCapacity()));
-        responseHeaders.set("X-RateLimit-Remaining", String.valueOf(rateLimitResult.getRemainingTokens()));
-        responseHeaders.set("X-Circuit-Breaker", circuitBreakerState);
-        responseHeaders.set("X-Failover-Attempts", String.valueOf(failoverAttempts));
-        if (failoverOrigin != null) {
-            responseHeaders.set("X-Failover-Origin", failoverOrigin);
-            responseHeaders.set("X-Failover-Target", originBackend);
+        responseHeaders.set("X-Cache", enrichment.cacheStatus().toString());
+        responseHeaders.set("X-Coalesced", String.valueOf(enrichment.coalesced()));
+        responseHeaders.set("X-Coalesced-Waiters", String.valueOf(enrichment.waiterCount()));
+        responseHeaders.set("X-RateLimit-Limit", String.valueOf(enrichment.rateLimitResult().getCapacity()));
+        responseHeaders.set("X-RateLimit-Remaining", String.valueOf(enrichment.rateLimitResult().getRemainingTokens()));
+        responseHeaders.set("X-Circuit-Breaker", enrichment.circuitBreakerState());
+        responseHeaders.set("X-Failover-Attempts", String.valueOf(enrichment.failoverAttempts()));
+        if (enrichment.failoverOrigin() != null) {
+            responseHeaders.set("X-Failover-Origin", enrichment.failoverOrigin());
+            responseHeaders.set("X-Failover-Target", enrichment.originBackend());
         }
-        applySecurityHeaders(responseHeaders, requestId);
+        applySecurityHeaders(responseHeaders, enrichment.requestId());
         return responseHeaders;
     }
 }

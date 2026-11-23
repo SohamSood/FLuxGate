@@ -2,8 +2,11 @@ package com.fluxgate.service;
 
 import com.fluxgate.config.FluxGateProperties;
 import com.fluxgate.model.BackendServer;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -13,9 +16,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Periodically probes backend instances at their /health endpoints and updates health state.
+ * Employs Java 21 Virtual Threads to probe all backends concurrently without sequential blocking.
  */
 @Service
 public class HealthCheckService {
@@ -25,11 +33,28 @@ public class HealthCheckService {
     private final BackendRegistry backendRegistry;
     private final HttpClient httpClient;
     private final FluxGateProperties properties;
+    private final ExecutorService executor;
+    private final boolean ownsExecutor;
 
     public HealthCheckService(BackendRegistry backendRegistry, HttpClient httpClient, FluxGateProperties properties) {
+        this(backendRegistry, httpClient, properties, null);
+    }
+
+    @Autowired
+    public HealthCheckService(BackendRegistry backendRegistry,
+                              HttpClient httpClient,
+                              FluxGateProperties properties,
+                              @Autowired(required = false) @Qualifier("virtualThreadExecutor") ExecutorService executor) {
         this.backendRegistry = backendRegistry;
         this.httpClient = httpClient;
         this.properties = properties;
+        if (executor != null) {
+            this.executor = executor;
+            this.ownsExecutor = false;
+        } else {
+            this.executor = Executors.newVirtualThreadPerTaskExecutor();
+            this.ownsExecutor = true;
+        }
     }
 
     @Scheduled(fixedDelayString = "${fluxgate.health-check.interval-ms:10000}", initialDelay = 2000)
@@ -38,8 +63,26 @@ public class HealthCheckService {
             return;
         }
 
-        for (BackendServer backend : backendRegistry.getAllBackends()) {
-            checkBackend(backend);
+        List<BackendServer> backends = backendRegistry.getAllBackends();
+        if (backends.isEmpty()) {
+            return;
+        }
+
+        List<CompletableFuture<Void>> futures = backends.stream()
+                .map(backend -> CompletableFuture.runAsync(() -> checkBackend(backend), executor))
+                .toList();
+
+        try {
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        } catch (Exception ex) {
+            log.warn("Health check concurrent execution encountered error: {}", ex.getMessage());
+        }
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        if (ownsExecutor && executor != null && !executor.isShutdown()) {
+            executor.shutdown();
         }
     }
 

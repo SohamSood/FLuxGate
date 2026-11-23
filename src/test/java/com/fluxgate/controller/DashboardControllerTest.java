@@ -29,6 +29,7 @@ class DashboardControllerTest {
 
         RoundRobinStrategy rr = new RoundRobinStrategy();
         LoadBalancingStrategyManager strategyManager = new LoadBalancingStrategyManager(List.of(rr), rr);
+        GatewayStatusService gatewayStatusService = new GatewayStatusService(backendRegistry, strategyManager);
         RateLimiterService rateLimiterService = new RateLimiterService(props);
         ResponseCacheService responseCacheService = new ResponseCacheService(props);
         TrafficMetricsService trafficMetricsService = new TrafficMetricsService();
@@ -36,8 +37,7 @@ class DashboardControllerTest {
         RequestCoalescingService requestCoalescingService = new RequestCoalescingService(props);
 
         controller = new DashboardController(
-                backendRegistry,
-                strategyManager,
+                gatewayStatusService,
                 rateLimiterService,
                 responseCacheService,
                 trafficMetricsService,

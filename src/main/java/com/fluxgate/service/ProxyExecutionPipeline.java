@@ -1,6 +1,7 @@
 package com.fluxgate.service;
 
 import com.fluxgate.model.BackendServer;
+import com.fluxgate.model.CacheStatus;
 import com.fluxgate.model.ProxyPipelineResult;
 import com.fluxgate.model.ProxyResponse;
 import com.fluxgate.resilience.CircuitBreakerManager;
@@ -30,6 +31,7 @@ public class ProxyExecutionPipeline {
     private final CircuitBreakerManager circuitBreakerManager;
     private final ResponseCacheService responseCacheService;
     private final RequestCoalescingService requestCoalescingService;
+    private final SessionAffinityService sessionAffinityService;
 
     public ProxyExecutionPipeline(BackendRegistry backendRegistry,
                                   LoadBalancingStrategy loadBalancingStrategy,
@@ -37,27 +39,50 @@ public class ProxyExecutionPipeline {
                                   CircuitBreakerManager circuitBreakerManager,
                                   ResponseCacheService responseCacheService,
                                   RequestCoalescingService requestCoalescingService) {
+        this(backendRegistry, loadBalancingStrategy, proxyService, circuitBreakerManager,
+                responseCacheService, requestCoalescingService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProxyExecutionPipeline(BackendRegistry backendRegistry,
+                                  LoadBalancingStrategy loadBalancingStrategy,
+                                  ProxyService proxyService,
+                                  CircuitBreakerManager circuitBreakerManager,
+                                  ResponseCacheService responseCacheService,
+                                  RequestCoalescingService requestCoalescingService,
+                                  @org.springframework.beans.factory.annotation.Autowired(required = false) SessionAffinityService sessionAffinityService) {
         this.backendRegistry = backendRegistry;
         this.loadBalancingStrategy = loadBalancingStrategy;
         this.proxyService = proxyService;
         this.circuitBreakerManager = circuitBreakerManager;
         this.responseCacheService = responseCacheService;
         this.requestCoalescingService = requestCoalescingService;
+        this.sessionAffinityService = sessionAffinityService;
     }
 
-    public ProxyPipelineResult dispatch(HttpServletRequest request,
-                                       byte[] body,
-                                       String cacheKey,
-                                       boolean isCacheableMethod,
-                                       boolean cacheBypassRequested) {
-        return dispatch(request, body, cacheKey, isCacheableMethod, cacheBypassRequested, ProxyHeaderUtils.resolveRequestId(request));
+    /**
+     * Context for a single proxy dispatch: request body, cache key, and routing/cache hints.
+     * Groups the dispatch parameters into a single cohesive object.
+     */
+    public record DispatchContext(
+            byte[] body,
+            String cacheKey,
+            boolean isCacheableMethod,
+            boolean cacheBypassRequested,
+            String requestId
+    ) {
     }
 
     /**
      * Dispatches an incoming request through coalescing (if idempotent) or direct execution,
      * managing failovers, circuit state, distributed tracing, and edge cache.
      */
-    public ProxyPipelineResult dispatch(HttpServletRequest request,
+    public ProxyPipelineResult dispatch(HttpServletRequest request, DispatchContext context) {
+        return dispatch(request, context.body(), context.cacheKey(), context.isCacheableMethod(),
+                context.cacheBypassRequested(), context.requestId());
+    }
+
+    private ProxyPipelineResult dispatch(HttpServletRequest request,
                                        byte[] body,
                                        String cacheKey,
                                        boolean isCacheableMethod,
@@ -84,13 +109,14 @@ public class ProxyExecutionPipeline {
         int waiterCount = coalescedResult.getWaiterCount();
 
         // Determine cache & coalescing status
-        String cacheStatus;
+        CacheStatus cacheStatus;
         if (wasCoalesced) {
-            cacheStatus = "COALESCED";
+            cacheStatus = CacheStatus.COALESCED;
         } else if (isCacheableMethod) {
-            cacheStatus = cacheBypassRequested || !responseCacheService.isEnabled() ? "BYPASS" : "MISS";
+            cacheStatus = cacheBypassRequested || !responseCacheService.isEnabled()
+                    ? CacheStatus.BYPASS : CacheStatus.MISS;
         } else {
-            cacheStatus = "BYPASS";
+            cacheStatus = CacheStatus.BYPASS;
         }
 
         String routeLabel = coalescedResult.getOriginBackend();
@@ -120,19 +146,22 @@ public class ProxyExecutionPipeline {
 
     /**
      * Executes backend forwarding with automatic in-flight failover protection on upstream failures.
+     * Never forwards a request to a backend whose circuit breaker is OPEN.
      */
     private RequestCoalescingService.CoalescedExecutionResult executeWithFailover(
             HttpServletRequest request, byte[] body, String cacheKey, boolean isCacheableMethod, String requestId) {
 
-        BackendServer backend = selectInitialBackend(request.getRequestURI());
+        BackendServer backend = selectInitialBackend(request, request.getRequestURI());
 
-        // Check if circuit breaker allows request to primary backend
+        // Validate the selected backend is permitted by its circuit breaker at dispatch time.
+        // If the circuit tripped between selection and dispatch, fail over to an eligible alternate.
         if (!circuitBreakerManager.allowRequest(backend.getUrl())) {
-            Optional<BackendServer> alternateOpt = selectFailoverBackend(backend);
-            if (alternateOpt.isPresent()) {
-                backend = alternateOpt.get();
-                circuitBreakerManager.allowRequest(backend.getUrl());
+            Optional<BackendServer> alternate = selectEligibleFailover(backend);
+            if (alternate.isEmpty()) {
+                throw new NoHealthyBackendException(
+                        "No eligible backend available: primary circuit is open and no healthy alternate backends permit requests");
             }
+            backend = alternate.get();
         }
 
         ProxyResponse proxyResponse;
@@ -143,12 +172,12 @@ public class ProxyExecutionPipeline {
         try {
             proxyResponse = proxyService.forward(request, body, activeBackend, requestId);
 
-            // Upstream 5xx: record failure and attempt failover
+            // Upstream 5xx: record failure and attempt failover to an eligible alternate
             if (proxyResponse.getStatusCode() >= 500) {
                 String failureReason = "HTTP " + proxyResponse.getStatusCode() + " upstream error";
                 circuitBreakerManager.recordFailure(activeBackend.getUrl(), failureReason);
 
-                Optional<BackendServer> failoverOpt = selectFailoverBackend(activeBackend);
+                Optional<BackendServer> failoverOpt = selectEligibleFailover(activeBackend);
                 if (failoverOpt.isPresent()) {
                     BackendServer alternate = failoverOpt.get();
                     failoverOrigin = activeBackend.getUrl();
@@ -158,13 +187,16 @@ public class ProxyExecutionPipeline {
                     log.warn("[IN-FLIGHT FAILOVER] Backend {} returned 5xx. Transparently rerouting request to alternate backend {}",
                             failoverOrigin, activeBackend.getUrl());
                     proxyResponse = proxyService.forward(request, body, activeBackend, requestId);
+                } else {
+                    throw new NoHealthyBackendException(
+                            "No eligible backend available after upstream 5xx from " + activeBackend.getUrl());
                 }
             }
         } catch (BadGatewayException | GatewayTimeoutException ex) {
             String failureReason = ex.getMessage();
             circuitBreakerManager.recordFailure(activeBackend.getUrl(), failureReason);
 
-            Optional<BackendServer> failoverOpt = selectFailoverBackend(activeBackend);
+            Optional<BackendServer> failoverOpt = selectEligibleFailover(activeBackend);
             if (failoverOpt.isPresent()) {
                 BackendServer alternate = failoverOpt.get();
                 failoverOrigin = activeBackend.getUrl();
@@ -186,13 +218,13 @@ public class ProxyExecutionPipeline {
         // Cache successful idempotent responses
         if (isCacheableMethod && responseCacheService.isEnabled()
                 && proxyResponse.getStatusCode() >= 200 && proxyResponse.getStatusCode() < 300) {
-            responseCacheService.put(
-                    cacheKey,
+            responseCacheService.put(cacheKey, new ResponseCacheService.CacheEntry(
                     proxyResponse.getStatusCode(),
                     proxyResponse.getHeaders(),
                     proxyResponse.getBody(),
-                    activeBackend.getUrl()
-            );
+                    activeBackend.getUrl(),
+                    0 // use the cache's default TTL
+            ));
         }
 
         return new RequestCoalescingService.CoalescedExecutionResult(
@@ -203,7 +235,17 @@ public class ProxyExecutionPipeline {
         );
     }
 
-    private BackendServer selectInitialBackend(String requestUri) {
+    private BackendServer selectInitialBackend(HttpServletRequest request, String requestUri) {
+        if (sessionAffinityService != null && sessionAffinityService.isEnabled() && request != null) {
+            Optional<BackendServer> pinned = sessionAffinityService.resolvePinnedBackend(request);
+            if (pinned.isPresent()) {
+                BackendServer b = pinned.get();
+                if (circuitBreakerManager.isRequestPermitted(b.getUrl())) {
+                    return b;
+                }
+            }
+        }
+
         List<BackendServer> permittedBackends = backendRegistry.getHealthyBackends().stream()
                 .filter(b -> circuitBreakerManager.isRequestPermitted(b.getUrl()))
                 .toList();
@@ -217,11 +259,33 @@ public class ProxyExecutionPipeline {
                         "No healthy backend instances available to handle the request: " + requestUri));
     }
 
-    private Optional<BackendServer> selectFailoverBackend(BackendServer failedBackend) {
+    /**
+     * Selects a failover backend that is healthy, not the failed one, and whose circuit breaker
+     * permits a request at dispatch time. The {@code allowRequest} check is performed last to
+     * avoid forwarding to a backend whose circuit tripped between candidate selection and dispatch.
+     *
+     * @return an eligible backend, or empty if none can safely receive traffic.
+     */
+    private Optional<BackendServer> selectEligibleFailover(BackendServer failedBackend) {
         List<BackendServer> candidates = backendRegistry.getHealthyBackends().stream()
                 .filter(b -> !b.getUrl().equalsIgnoreCase(failedBackend.getUrl()))
                 .filter(b -> circuitBreakerManager.isRequestPermitted(b.getUrl()))
                 .toList();
-        return candidates.isEmpty() ? Optional.empty() : loadBalancingStrategy.select(candidates);
+
+        if (candidates.isEmpty()) {
+            return Optional.empty();
+        }
+
+        BackendServer chosen = loadBalancingStrategy.select(candidates).orElse(null);
+        if (chosen == null) {
+            return Optional.empty();
+        }
+
+        // Real-time circuit check: never forward to a backend whose circuit is OPEN.
+        if (!circuitBreakerManager.allowRequest(chosen.getUrl())) {
+            return Optional.empty();
+        }
+
+        return Optional.of(chosen);
     }
 }

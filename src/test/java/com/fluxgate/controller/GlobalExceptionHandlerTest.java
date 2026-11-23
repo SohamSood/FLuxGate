@@ -33,10 +33,10 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(503, response.getBody().getStatus());
-        assertEquals("Service Unavailable", response.getBody().getError());
-        assertEquals("No healthy backends", response.getBody().getMessage());
-        assertEquals("/test-endpoint", response.getBody().getPath());
+        assertEquals(503, response.getBody().status());
+        assertEquals("Service Unavailable", response.getBody().error());
+        assertEquals("No healthy backends", response.getBody().message());
+        assertEquals("/test-endpoint", response.getBody().path());
     }
 
     @Test
@@ -47,9 +47,9 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(502, response.getBody().getStatus());
-        assertEquals("Bad Gateway", response.getBody().getError());
-        assertEquals("http://backend:8081", response.getBody().getBackend());
+        assertEquals(502, response.getBody().status());
+        assertEquals("Bad Gateway", response.getBody().error());
+        assertEquals("http://backend:8081", response.getBody().backend());
     }
 
     @Test
@@ -60,9 +60,9 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.GATEWAY_TIMEOUT, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(504, response.getBody().getStatus());
-        assertEquals("Gateway Timeout", response.getBody().getError());
-        assertEquals("http://backend:8081", response.getBody().getBackend());
+        assertEquals(504, response.getBody().status());
+        assertEquals("Gateway Timeout", response.getBody().error());
+        assertEquals("http://backend:8081", response.getBody().backend());
     }
 
     @Test
@@ -73,7 +73,7 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertEquals("Internal Server Error", response.getBody().getError());
+        assertEquals(500, response.getBody().status());
+        assertEquals("Internal Server Error", response.getBody().error());
     }
 }

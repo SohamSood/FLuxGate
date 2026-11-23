@@ -15,19 +15,14 @@ class ModelRecordsTest {
     void testErrorResponse() {
         ErrorResponse err1 = new ErrorResponse(404, "Not Found", "Resource not found", "/api/items");
         assertEquals(404, err1.status());
-        assertEquals(404, err1.getStatus());
         assertEquals("Not Found", err1.error());
-        assertEquals("Not Found", err1.getError());
         assertEquals("Resource not found", err1.message());
-        assertEquals("Resource not found", err1.getMessage());
         assertEquals("/api/items", err1.path());
-        assertEquals("/api/items", err1.getPath());
         assertNull(err1.backend());
         assertNotNull(err1.timestamp());
 
         ErrorResponse err2 = new ErrorResponse(502, "Bad Gateway", "Backend unreachable", "/api/items", "http://backend:8081");
         assertEquals("http://backend:8081", err2.backend());
-        assertEquals("http://backend:8081", err2.getBackend());
     }
 
     @Test
@@ -72,20 +67,18 @@ class ModelRecordsTest {
     void testProxyPipelineResult() {
         ProxyResponse pr = new ProxyResponse(200, new HttpHeaders(), new byte[0], 12L);
         ProxyPipelineResult res = new ProxyPipelineResult(
-                pr, "http://b1:8081", "b1", "MISS", false, 0, "CLOSED", 0, null
+                pr, "http://b1:8081", "b1", CacheStatus.MISS, false, 0, "CLOSED", 0, null
         );
 
         assertSame(pr, res.response());
-        assertSame(pr, res.getResponse());
         assertEquals("http://b1:8081", res.originBackend());
-        assertEquals("http://b1:8081", res.getOriginBackend());
-        assertEquals("b1", res.getRouteLabel());
-        assertEquals("MISS", res.getCacheStatus());
-        assertFalse(res.isCoalesced());
-        assertEquals(0, res.getWaiterCount());
-        assertEquals("CLOSED", res.getCircuitBreakerState());
-        assertEquals(0, res.getFailoverAttempts());
-        assertNull(res.getFailoverOrigin());
+        assertEquals("b1", res.routeLabel());
+        assertEquals(CacheStatus.MISS, res.cacheStatus());
+        assertFalse(res.coalesced());
+        assertEquals(0, res.waiterCount());
+        assertEquals("CLOSED", res.circuitBreakerState());
+        assertEquals(0, res.failoverAttempts());
+        assertNull(res.failoverOrigin());
     }
 
     @Test
@@ -93,7 +86,7 @@ class ModelRecordsTest {
     void testRequestLogEntry() {
         RequestLogEntry entry = new RequestLogEntry(
                 1L, "127.0.0.1", "GET", "/api/test", "http://backend:8081",
-                200, 15L, false, "MISS"
+                200, 15L, false, CacheStatus.MISS
         );
 
         assertEquals(1L, entry.getId());
@@ -104,7 +97,7 @@ class ModelRecordsTest {
         assertEquals(200, entry.getStatusCode());
         assertEquals(15L, entry.getLatencyMs());
         assertFalse(entry.isRateLimited());
-        assertEquals("MISS", entry.getCacheStatus());
+        assertEquals(CacheStatus.MISS, entry.getCacheStatus());
         assertNotNull(entry.getTimestamp());
     }
 }

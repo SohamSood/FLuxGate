@@ -1,5 +1,8 @@
 package com.fluxgate.controller;
 
+import com.fluxgate.config.FluxGateProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fluxgate.model.CacheStatus;
 import com.fluxgate.model.CachedResponse;
 import com.fluxgate.model.ProxyPipelineResult;
 import com.fluxgate.model.RateLimitResult;
@@ -17,8 +20,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Catch-all reverse proxy controller: coordinates incoming requests across IP firewall filtering,
@@ -32,17 +40,104 @@ public class ReverseProxyController {
     private final ResponseCacheService responseCacheService;
     private final TrafficMetricsService trafficMetricsService;
     private final ProxyExecutionPipeline pipeline;
+    private final Set<String> trustedProxies;
+    private final ObjectMapper objectMapper;
+    private final com.fluxgate.service.SessionAffinityService sessionAffinityService;
 
     public ReverseProxyController(IpAccessControlService ipAccessControlService,
                                   RateLimiterService rateLimiterService,
                                   ResponseCacheService responseCacheService,
                                   TrafficMetricsService trafficMetricsService,
-                                  ProxyExecutionPipeline pipeline) {
+                                  ProxyExecutionPipeline pipeline,
+                                  FluxGateProperties properties) {
+        this(ipAccessControlService, rateLimiterService, responseCacheService, trafficMetricsService, pipeline, properties, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ReverseProxyController(IpAccessControlService ipAccessControlService,
+                                  RateLimiterService rateLimiterService,
+                                  ResponseCacheService responseCacheService,
+                                  TrafficMetricsService trafficMetricsService,
+                                  ProxyExecutionPipeline pipeline,
+                                  FluxGateProperties properties,
+                                  @org.springframework.beans.factory.annotation.Autowired(required = false) com.fluxgate.service.SessionAffinityService sessionAffinityService) {
         this.ipAccessControlService = ipAccessControlService;
         this.rateLimiterService = rateLimiterService;
         this.responseCacheService = responseCacheService;
         this.trafficMetricsService = trafficMetricsService;
         this.pipeline = pipeline;
+        this.trustedProxies = properties.getSecurity() != null
+                ? properties.getSecurity().getTrustedProxies().stream()
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.toSet())
+                : Set.of();
+        this.objectMapper = new ObjectMapper();
+        this.sessionAffinityService = sessionAffinityService;
+    }
+
+    /**
+     * Builds a structured JSON error response for gateway-level errors (firewall blocks,
+     * rate limiting, etc.). Shared by {@link #handleIpBlocked} and {@link #handleRateLimitExceeded}
+     * to avoid duplicating JSON serialization and response construction.
+     */
+    private ResponseEntity<byte[]> errorResponse(HttpStatus status, String error, String message,
+                                                 String clientIp, String requestId, HttpHeaders headers,
+                                                 Map<String, Object> extra) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", error);
+        body.put("message", message);
+        body.put("clientIp", clientIp);
+        body.put("requestId", requestId);
+        if (extra != null) {
+            body.putAll(extra);
+        }
+        try {
+            return ResponseEntity.status(status)
+                    .headers(headers)
+                    .body(objectMapper.writeValueAsBytes(body));
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to serialize error response", e);
+        }
+    }
+
+    /**
+     * Records traffic metrics for a completed proxy dispatch.
+     */
+    private void recordMetrics(String clientIp, String method, String uri, ProxyPipelineResult result) {
+        trafficMetricsService.record(
+                clientIp,
+                method,
+                uri,
+                result.routeLabel(),
+                result.response().getStatusCode(),
+                result.response().getLatencyMs(),
+                false,
+                result.cacheStatus()
+        );
+    }
+
+    /**
+     * Builds enriched response headers from a proxy pipeline result.
+     */
+    private HttpHeaders enrichResponse(ProxyPipelineResult result, RateLimitResult rateLimitResult, String requestId) {
+        ProxyHeaderUtils.ResponseEnrichment enrichment = new ProxyHeaderUtils.ResponseEnrichment(
+                result.cacheStatus(),
+                result.coalesced(),
+                result.waiterCount(),
+                rateLimitResult,
+                result.circuitBreakerState(),
+                result.failoverAttempts(),
+                result.failoverOrigin(),
+                result.originBackend(),
+                requestId
+        );
+        HttpHeaders headers = ProxyHeaderUtils.createProxiedResponseHeaders(result.response(), enrichment);
+        if (sessionAffinityService != null && sessionAffinityService.isEnabled() && result.originBackend() != null) {
+            headers.add("Set-Cookie", sessionAffinityService.createAffinityCookie(result.originBackend()));
+            headers.set("X-FluxGate-Affinity", result.originBackend());
+        }
+        return headers;
     }
 
     @RequestMapping(value = "/**")
@@ -57,7 +152,9 @@ public class ReverseProxyController {
                     .body(DashboardController.DASHBOARD_HTML.getBytes(StandardCharsets.UTF_8));
         }
 
-        String clientIp = ProxyHeaderUtils.extractClientIp(request);
+        // Only trust X-Forwarded-For when the immediate sender is a configured trusted proxy.
+        // Otherwise, use the direct socket remote address to prevent IP spoofing.
+        String clientIp = ProxyHeaderUtils.extractClientIp(request, trustedProxies);
         String requestId = ProxyHeaderUtils.resolveRequestId(request);
 
         // 1. IP Access Control Firewall
@@ -77,6 +174,10 @@ public class ReverseProxyController {
         boolean isCacheableMethod = "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method);
         boolean cacheBypassRequested = ProxyHeaderUtils.isBypassCacheRequested(request);
 
+        ProxyExecutionPipeline.DispatchContext context = new ProxyExecutionPipeline.DispatchContext(
+                body, cacheKey, isCacheableMethod, cacheBypassRequested, requestId
+        );
+
         // 3. Edge Cache Lookup for idempotent read requests
         if (isCacheableMethod && !cacheBypassRequested && responseCacheService.isEnabled()) {
             Optional<CachedResponse> cachedOpt = responseCacheService.get(cacheKey);
@@ -86,38 +187,18 @@ public class ReverseProxyController {
         }
 
         // 4. Dispatch through modular execution pipeline (coalescing, circuit breakers, failover, tracing)
-        ProxyPipelineResult result = pipeline.dispatch(request, body, cacheKey, isCacheableMethod, cacheBypassRequested, requestId);
+        ProxyPipelineResult result = pipeline.dispatch(request, context);
 
         // 5. Record traffic metrics
-        trafficMetricsService.record(
-                clientIp,
-                method,
-                uri,
-                result.getRouteLabel(),
-                result.getResponse().getStatusCode(),
-                result.getResponse().getLatencyMs(),
-                false,
-                result.getCacheStatus()
-        );
+        recordMetrics(clientIp, method, uri, result);
 
         // 6. Enrich and return response
-        HttpHeaders responseHeaders = ProxyHeaderUtils.createProxiedResponseHeaders(
-                result.getResponse(),
-                result.getCacheStatus(),
-                result.isCoalesced(),
-                result.getWaiterCount(),
-                rateLimitResult,
-                result.getCircuitBreakerState(),
-                result.getFailoverAttempts(),
-                result.getFailoverOrigin(),
-                result.getOriginBackend(),
-                requestId
-        );
+        HttpHeaders responseHeaders = enrichResponse(result, rateLimitResult, requestId);
 
         return ResponseEntity
-                .status(result.getResponse().getStatusCode())
+                .status(result.response().getStatusCode())
                 .headers(responseHeaders)
-                .body(result.getResponse().getBody());
+                .body(result.response().getBody());
     }
 
     private ResponseEntity<byte[]> handleIpBlocked(
@@ -131,18 +212,12 @@ public class ReverseProxyController {
                 HttpStatus.FORBIDDEN.value(),
                 0,
                 true,
-                "BLOCKED"
+                CacheStatus.BYPASS
         );
 
         HttpHeaders headers = ProxyHeaderUtils.createForbiddenHeaders(requestId);
-        String errorJson = String.format(
-                "{\"error\":\"Forbidden\",\"message\":\"Access denied by gateway firewall policy.\",\"clientIp\":\"%s\",\"requestId\":\"%s\"}",
-                clientIp, requestId
-        );
-
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .headers(headers)
-                .body(errorJson.getBytes(StandardCharsets.UTF_8));
+        return errorResponse(HttpStatus.FORBIDDEN, "Forbidden",
+                "Access denied by gateway firewall policy.", clientIp, requestId, headers, null);
     }
 
     private ResponseEntity<byte[]> handleRateLimitExceeded(
@@ -156,18 +231,16 @@ public class ReverseProxyController {
                 HttpStatus.TOO_MANY_REQUESTS.value(),
                 0,
                 true,
-                "THROTTLED"
+                CacheStatus.THROTTLED
         );
 
         HttpHeaders headers = ProxyHeaderUtils.createRateLimitHeaders(rateLimitResult, requestId);
-        String errorJson = String.format(
-                "{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded. Please throttle requests.\",\"clientIp\":\"%s\",\"limit\":%d,\"retryAfterSeconds\":%d,\"requestId\":\"%s\"}",
-                clientIp, rateLimitResult.getCapacity(), rateLimitResult.getResetSeconds(), requestId
+        Map<String, Object> extra = Map.of(
+                "limit", rateLimitResult.getCapacity(),
+                "retryAfterSeconds", rateLimitResult.getResetSeconds()
         );
-
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .headers(headers)
-                .body(errorJson.getBytes(StandardCharsets.UTF_8));
+        return errorResponse(HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests",
+                "Rate limit exceeded. Please throttle requests.", clientIp, requestId, headers, extra);
     }
 
     private ResponseEntity<byte[]> handleCacheHit(
@@ -181,7 +254,7 @@ public class ReverseProxyController {
                 cached.getStatusCode(),
                 0,
                 false,
-                "HIT"
+                CacheStatus.HIT
         );
 
         HttpHeaders responseHeaders = ProxyHeaderUtils.createCacheHitHeaders(cached, rateLimitResult, requestId);

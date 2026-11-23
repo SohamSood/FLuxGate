@@ -68,6 +68,17 @@ public class ProxyService {
             HttpRequest upstreamRequest = requestBuilder.build();
             HttpResponse<byte[]> upstreamResponse = httpClient.send(upstreamRequest, HttpResponse.BodyHandlers.ofByteArray());
 
+            byte[] responseBody = upstreamResponse.body();
+            int maxBytes = properties.getProxy().getMaxResponseSizeBytes();
+            if (maxBytes > 0 && responseBody != null && responseBody.length > maxBytes) {
+                log.error("[RESPONSE OVERFLOW] Response size {} bytes exceeds configured limit {} bytes from {}",
+                        responseBody.length, maxBytes, backend.getUrl());
+                throw new BadGatewayException(
+                        "Upstream response body size (" + responseBody.length + " bytes) exceeds maximum allowed buffer (" + maxBytes + " bytes)",
+                        backend.getUrl()
+                );
+            }
+
             long latencyMs = System.currentTimeMillis() - startTime;
             int statusCode = upstreamResponse.statusCode();
 
@@ -80,7 +91,7 @@ public class ProxyService {
             log.info("[PROXY] RequestId={} Method={} Path={} Query={} Backend={} Status={} Latency={}ms",
                     requestId, method, requestUri, (queryString != null ? queryString : "-"), backend.getUrl(), statusCode, latencyMs);
 
-            return new ProxyResponse(statusCode, responseHeaders, upstreamResponse.body(), latencyMs);
+            return new ProxyResponse(statusCode, responseHeaders, responseBody, latencyMs);
 
         } catch (HttpTimeoutException te) {
             long latencyMs = System.currentTimeMillis() - startTime;

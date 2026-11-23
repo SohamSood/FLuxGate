@@ -1,19 +1,20 @@
 package com.fluxgate.controller;
 
-import com.fluxgate.model.BackendServer;
 import com.fluxgate.resilience.CircuitBreakerManager;
-import com.fluxgate.service.BackendRegistry;
+import com.fluxgate.service.GatewayStatusService;
 import com.fluxgate.service.RateLimiterService;
 import com.fluxgate.service.RequestCoalescingService;
 import com.fluxgate.service.ResponseCacheService;
 import com.fluxgate.service.TrafficMetricsService;
-import com.fluxgate.strategy.LoadBalancingStrategyManager;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,23 +25,20 @@ import java.util.Map;
 @Controller
 public class DashboardController {
 
-    private final BackendRegistry backendRegistry;
-    private final LoadBalancingStrategyManager strategyManager;
+    private final GatewayStatusService gatewayStatusService;
     private final RateLimiterService rateLimiterService;
     private final ResponseCacheService responseCacheService;
     private final TrafficMetricsService trafficMetricsService;
     private final CircuitBreakerManager circuitBreakerManager;
     private final RequestCoalescingService requestCoalescingService;
 
-    public DashboardController(BackendRegistry backendRegistry,
-                               LoadBalancingStrategyManager strategyManager,
+    public DashboardController(GatewayStatusService gatewayStatusService,
                                RateLimiterService rateLimiterService,
                                ResponseCacheService responseCacheService,
                                TrafficMetricsService trafficMetricsService,
                                CircuitBreakerManager circuitBreakerManager,
                                RequestCoalescingService requestCoalescingService) {
-        this.backendRegistry = backendRegistry;
-        this.strategyManager = strategyManager;
+        this.gatewayStatusService = gatewayStatusService;
         this.rateLimiterService = rateLimiterService;
         this.responseCacheService = responseCacheService;
         this.trafficMetricsService = trafficMetricsService;
@@ -57,16 +55,12 @@ public class DashboardController {
     @GetMapping(value = "/", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<Map<String, Object>> getLandingJson() {
-        List<BackendServer> all = backendRegistry.getAllBackends();
-        List<BackendServer> healthy = backendRegistry.getHealthyBackends();
-
+        Map<String, Object> summary = gatewayStatusService.getBackendSummary();
         Map<String, Object> response = new HashMap<>();
+        response.putAll(summary);
         response.put("service", "FluxGate Reverse Proxy & Load Balancer");
         response.put("version", "1.4.0");
-        response.put("status", healthy.isEmpty() ? "DEGRADED" : "HEALTHY");
-        response.put("strategy", strategyManager.getActiveStrategyName());
-        response.put("healthyBackends", healthy.size());
-        response.put("totalBackends", all.size());
+        response.put("status", ((Number) summary.get("healthyBackends")).intValue() == 0 ? "DEGRADED" : "HEALTHY");
         response.put("rateLimiterEnabled", rateLimiterService.isEnabled());
         response.put("edgeCacheEnabled", responseCacheService.isEnabled());
         response.put("coalescingEnabled", requestCoalescingService.isEnabled());
@@ -90,5 +84,20 @@ public class DashboardController {
         return ResponseEntity.ok(response);
     }
 
-    public static final String DASHBOARD_HTML = DashboardTemplate.HTML;
+    /**
+     * Dashboard HTML loaded from the static classpath resource
+     * ({@code static/dashboard.html}) so presentation is separated from Java source.
+     */
+    public static final String DASHBOARD_HTML;
+
+    static {
+        try (InputStream is = DashboardController.class.getResourceAsStream("/static/dashboard.html")) {
+            if (is == null) {
+                throw new IllegalStateException("static/dashboard.html not found on classpath");
+            }
+            DASHBOARD_HTML = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
 }

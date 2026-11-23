@@ -2,6 +2,7 @@ package com.fluxgate.service;
 
 import com.fluxgate.config.FluxGateProperties;
 import com.fluxgate.model.BackendServer;
+import com.fluxgate.model.CacheStatus;
 import com.fluxgate.model.ProxyPipelineResult;
 import com.fluxgate.model.ProxyResponse;
 import com.fluxgate.resilience.CircuitBreakerManager;
@@ -65,14 +66,15 @@ class ProxyExecutionPipelineTest {
         ProxyResponse mockResponse = new ProxyResponse(200, new HttpHeaders(), new byte[0], 25L);
         when(proxyService.forward(any(), any(), any(), any())).thenReturn(mockResponse);
 
-        ProxyPipelineResult result = pipeline.dispatch(request, null, "GET:/api/resource", true, false, "req-1");
+        ProxyPipelineResult result = pipeline.dispatch(request,
+                new ProxyExecutionPipeline.DispatchContext(null, "GET:/api/resource", true, false, "req-1"));
 
         assertNotNull(result);
-        assertEquals(200, result.getResponse().getStatusCode());
-        assertEquals("http://backend:8081", result.getOriginBackend());
-        assertEquals("MISS", result.getCacheStatus());
-        assertEquals("CLOSED", result.getCircuitBreakerState());
-        assertEquals(0, result.getFailoverAttempts());
+        assertEquals(200, result.response().getStatusCode());
+        assertEquals("http://backend:8081", result.originBackend());
+        assertEquals(CacheStatus.MISS, result.cacheStatus());
+        assertEquals("CLOSED", result.circuitBreakerState());
+        assertEquals(0, result.failoverAttempts());
     }
 
     @Test
@@ -91,13 +93,14 @@ class ProxyExecutionPipelineTest {
         when(proxyService.forward(any(), any(), eq(backendRegistry.findByUrl("http://b2:8082").get()), any()))
                 .thenReturn(successResponse);
 
-        ProxyPipelineResult result = pipeline.dispatch(request, null, "GET:/api/failover", true, false, "req-failover");
+        ProxyPipelineResult result = pipeline.dispatch(request,
+                new ProxyExecutionPipeline.DispatchContext(null, "GET:/api/failover", true, false, "req-failover"));
 
         assertNotNull(result);
-        assertEquals(200, result.getResponse().getStatusCode());
-        assertEquals("http://b2:8082", result.getOriginBackend());
-        assertEquals(1, result.getFailoverAttempts());
-        assertEquals("http://b1:8081", result.getFailoverOrigin());
+        assertEquals(200, result.response().getStatusCode());
+        assertEquals("http://b2:8082", result.originBackend());
+        assertEquals(1, result.failoverAttempts());
+        assertEquals("http://b1:8081", result.failoverOrigin());
     }
 
     @Test
@@ -105,7 +108,97 @@ class ProxyExecutionPipelineTest {
     void testNoBackendsThrows() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/empty");
         assertThrows(NoHealthyBackendException.class, () ->
-                pipeline.dispatch(request, null, "GET:/api/empty", true, false, "req-none")
+                pipeline.dispatch(request,
+                        new ProxyExecutionPipeline.DispatchContext(null, "GET:/api/empty", true, false, "req-none"))
         );
+    }
+
+    @Test
+    @DisplayName("Should route to healthy backend when primary circuit is OPEN")
+    void testPrimaryCircuitOpenRoutesToHealthyAlternate() {
+        backendRegistry.registerBackend("http://b1:8081");
+        backendRegistry.registerBackend("http://b2:8082");
+
+        // Trip b1's circuit so it is excluded from the permitted pool
+        circuitBreakerManager.trip("http://b1:8081", "Simulated outage");
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resource");
+
+        ProxyResponse successResponse = new ProxyResponse(200, new HttpHeaders(), new byte[0], 20L);
+        when(proxyService.forward(any(), any(), any(), any())).thenReturn(successResponse);
+
+        ProxyPipelineResult result = pipeline.dispatch(request,
+                new ProxyExecutionPipeline.DispatchContext(null, "GET:/api/resource", true, false, "req-1"));
+
+        assertNotNull(result);
+        assertEquals(200, result.response().getStatusCode());
+        assertEquals("http://b2:8082", result.originBackend());
+        assertEquals(0, result.failoverAttempts());
+    }
+
+    @Test
+    @DisplayName("Should return 503 when all backend circuits are OPEN")
+    void testAllCircuitsOpenReturnsNoHealthyBackend() {
+        backendRegistry.registerBackend("http://b1:8081");
+        backendRegistry.registerBackend("http://b2:8082");
+
+        circuitBreakerManager.trip("http://b1:8081", "Outage 1");
+        circuitBreakerManager.trip("http://b2:8082", "Outage 2");
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resource");
+
+        assertThrows(NoHealthyBackendException.class, () ->
+                pipeline.dispatch(request,
+                        new ProxyExecutionPipeline.DispatchContext(null, "GET:/api/resource", true, false, "req-all-open"))
+        );
+    }
+
+    @Test
+    @DisplayName("Should return 503 when failover alternate circuit is also OPEN")
+    void testFailoverAlternateCircuitOpenReturnsNoHealthyBackend() {
+        backendRegistry.registerBackend("http://b1:8081");
+        backendRegistry.registerBackend("http://b2:8082");
+
+        // b2's circuit is OPEN so it cannot be used as a failover target
+        circuitBreakerManager.trip("http://b2:8082", "Outage 2");
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/failover");
+
+        ProxyResponse errorResponse = new ProxyResponse(500, new HttpHeaders(), new byte[0], 30L);
+
+        when(proxyService.forward(any(), any(), eq(backendRegistry.findByUrl("http://b1:8081").get()), any()))
+                .thenReturn(errorResponse);
+        // b2 must never be forwarded to because its circuit is OPEN
+
+        assertThrows(NoHealthyBackendException.class, () ->
+                pipeline.dispatch(request,
+                        new ProxyExecutionPipeline.DispatchContext(null, "GET:/api/failover", true, false, "req-alt-open"))
+        );
+    }
+
+    @Test
+    @DisplayName("Should successfully failover to a healthy backend when primary returns 500")
+    void testSuccessfulFailoverToHealthyBackend() {
+        backendRegistry.registerBackend("http://b1:8081");
+        backendRegistry.registerBackend("http://b2:8082");
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/failover");
+
+        ProxyResponse errorResponse = new ProxyResponse(500, new HttpHeaders(), new byte[0], 30L);
+        ProxyResponse successResponse = new ProxyResponse(200, new HttpHeaders(), new byte[0], 20L);
+
+        when(proxyService.forward(any(), any(), eq(backendRegistry.findByUrl("http://b1:8081").get()), any()))
+                .thenReturn(errorResponse);
+        when(proxyService.forward(any(), any(), eq(backendRegistry.findByUrl("http://b2:8082").get()), any()))
+                .thenReturn(successResponse);
+
+        ProxyPipelineResult result = pipeline.dispatch(request,
+                new ProxyExecutionPipeline.DispatchContext(null, "GET:/api/failover", true, false, "req-ok"));
+
+        assertNotNull(result);
+        assertEquals(200, result.response().getStatusCode());
+        assertEquals("http://b2:8082", result.originBackend());
+        assertEquals(1, result.failoverAttempts());
+        assertEquals("http://b1:8081", result.failoverOrigin());
     }
 }

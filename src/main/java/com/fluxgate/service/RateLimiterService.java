@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -30,14 +31,21 @@ public class RateLimiterService {
 
     private final Map<String, TokenBucket> ipBuckets = new ConcurrentHashMap<>();
 
+    // Idle buckets older than this TTL are evicted to prevent unbounded memory growth
+    // under high client-IP cardinality.
+    private static final long BUCKET_IDLE_TTL_SECONDS = 300;
+    private static final int EVICTION_CHECK_INTERVAL = 64;
+
+    private final AtomicLong evictionCounter = new AtomicLong(0);
+
     public RateLimiterService(FluxGateProperties properties) {
         if (properties.getRateLimit() != null) {
             this.enabled.set(properties.getRateLimit().isEnabled());
             this.capacity.set(Math.max(1, properties.getRateLimit().getCapacity()));
             this.refillRatePerMinute.set(Math.max(1, properties.getRateLimit().getRefillRatePerMinute()));
         }
-        log.info("[RATE-LIMITER] Initialized: enabled={}, capacity={}, refillRatePerMinute={}",
-                enabled.get(), capacity.get(), refillRatePerMinute.get());
+        log.info("[RATE-LIMITER] Initialized: enabled={}, capacity={}, refillRatePerMinute={}, bucketIdleTtlSeconds={}",
+                enabled.get(), capacity.get(), refillRatePerMinute.get(), BUCKET_IDLE_TTL_SECONDS);
     }
 
     /**
@@ -64,14 +72,47 @@ public class RateLimiterService {
         if (consumed) {
             totalAllowedRequests.incrementAndGet();
             long remaining = Math.max(0, (long) bucket.getTokens());
+            evictIdleBucketsIfNeeded();
             return new RateLimitResult(true, remaining, currentCapacity, 0, key);
         } else {
             totalBlockedRequests.incrementAndGet();
-            long resetSeconds = Math.max(1, Math.round(1.0 / refillRatePerSec));
-            log.warn("[RATE-LIMIT EXCEEDED] IP={} rejected. Capacity={} Refill={}/min",
-                    key, currentCapacity, refillRatePerMinute.get());
+            // Calculate the actual time until the client can retry: time to refill
+            // enough tokens for a single request, based on currently available tokens.
+            double availableTokens = bucket.getTokens();
+            double tokensNeeded = Math.max(0.0, 1.0 - availableTokens);
+            long resetSeconds;
+            if (refillRatePerSec <= 0.0) {
+                // Defensive: non-positive refill rate means the bucket never refills.
+                resetSeconds = Integer.MAX_VALUE;
+            } else {
+                resetSeconds = Math.max(1, (long) Math.ceil(tokensNeeded / refillRatePerSec));
+            }
+            log.warn("[RATE-LIMIT EXCEEDED] IP={} rejected. Capacity={} Refill={}/min availableTokens={} resetSeconds={}",
+                    key, currentCapacity, refillRatePerMinute.get(), availableTokens, resetSeconds);
+            evictIdleBucketsIfNeeded();
             return new RateLimitResult(false, 0, currentCapacity, resetSeconds, key);
         }
+    }
+
+    /**
+     * Lazily evicts idle rate-limit buckets on a cadence so the map cannot grow without
+     * bound under high client-IP cardinality. Buckets idle longer than
+     * {@link #BUCKET_IDLE_TTL_SECONDS} are removed.
+     */
+    private void evictIdleBucketsIfNeeded() {
+        if (evictionCounter.incrementAndGet() % EVICTION_CHECK_INTERVAL != 0) {
+            return;
+        }
+        long cutoffNanos = System.nanoTime() - TimeUnit.SECONDS.toNanos(BUCKET_IDLE_TTL_SECONDS);
+        evictIdleBuckets(cutoffNanos);
+    }
+
+    /**
+     * Removes all buckets whose last access is older than {@code cutoffNanos}.
+     * Package-visible for testing eviction behavior without waiting on real time.
+     */
+    void evictIdleBuckets(long cutoffNanos) {
+        ipBuckets.entrySet().removeIf(entry -> entry.getValue().getLastAccessNanos() < cutoffNanos);
     }
 
     public boolean isEnabled() {
@@ -124,10 +165,13 @@ public class RateLimiterService {
     private static class TokenBucket {
         private double tokens;
         private long lastRefillNanos;
+        private volatile long lastAccessNanos;
 
         public TokenBucket(int initialCapacity) {
+            long now = System.nanoTime();
             this.tokens = initialCapacity;
-            this.lastRefillNanos = System.nanoTime();
+            this.lastRefillNanos = now;
+            this.lastAccessNanos = now;
         }
 
         public synchronized boolean tryConsume(double cost, int maxCapacity, double refillRatePerNano) {
@@ -141,13 +185,19 @@ public class RateLimiterService {
 
             if (tokens >= cost) {
                 tokens -= cost;
+                lastAccessNanos = now;
                 return true;
             }
+            lastAccessNanos = now;
             return false;
         }
 
         public synchronized double getTokens() {
             return tokens;
+        }
+
+        public long getLastAccessNanos() {
+            return lastAccessNanos;
         }
     }
 }

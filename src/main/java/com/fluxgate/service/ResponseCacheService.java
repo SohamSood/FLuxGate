@@ -25,6 +25,18 @@ public class ResponseCacheService {
     private volatile int defaultTtlSeconds;
     private volatile int maxEntries;
 
+    /**
+     * Input payload for caching a single edge response.
+     */
+    public record CacheEntry(
+            int statusCode,
+            org.springframework.http.HttpHeaders headers,
+            byte[] body,
+            String originBackend,
+            int ttlSeconds
+    ) {
+    }
+
     public ResponseCacheService(FluxGateProperties properties) {
         FluxGateProperties.Cache cacheProps = properties.getCache();
         this.enabled = cacheProps != null ? cacheProps.isEnabled() : true;
@@ -53,19 +65,17 @@ public class ResponseCacheService {
         return Optional.of(entry);
     }
 
-    public void put(String key, int statusCode, org.springframework.http.HttpHeaders headers,
-                    byte[] body, String originBackend) {
-        put(key, statusCode, headers, body, originBackend, defaultTtlSeconds);
-    }
-
-    public void put(String key, int statusCode, org.springframework.http.HttpHeaders headers,
-                    byte[] body, String originBackend, int ttlSeconds) {
-        if (!enabled || key == null) {
+    /**
+     * Caches a successful idempotent response.
+     */
+    public void put(String key, CacheEntry entry) {
+        if (!enabled || key == null || entry == null) {
             return;
         }
 
-        // Only cache successful idempotent responses (200, 203, 301, 302, 304, 404)
-        if (statusCode != 200 && statusCode != 203 && statusCode != 204 && statusCode != 301 && statusCode != 304) {
+        // Only cache successful idempotent responses (RFC 7230/7231)
+        if (entry.statusCode() != 200 && entry.statusCode() != 203 && entry.statusCode() != 204
+                && entry.statusCode() != 301 && entry.statusCode() != 304) {
             return;
         }
 
@@ -74,8 +84,14 @@ public class ResponseCacheService {
             evictExcess();
         }
 
-        int finalTtl = ttlSeconds > 0 ? ttlSeconds : defaultTtlSeconds;
-        cache.put(key, new CachedResponse(statusCode, headers, body, originBackend, finalTtl));
+        int finalTtl = entry.ttlSeconds() > 0 ? entry.ttlSeconds() : defaultTtlSeconds;
+        cache.put(key, new CachedResponse(
+                entry.statusCode(),
+                entry.headers(),
+                entry.body(),
+                entry.originBackend(),
+                finalTtl
+        ));
     }
 
     public boolean invalidate(String key) {

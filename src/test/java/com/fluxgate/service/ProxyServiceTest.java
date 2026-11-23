@@ -108,4 +108,24 @@ class ProxyServiceTest {
         assertTrue(backend.getLastFailureReason().contains("Connection failed"));
         assertEquals(0, backend.getActiveRequests());
     }
+
+    @Test
+    @DisplayName("Should throw BadGatewayException when response body exceeds max buffer limit")
+    void testForwardResponseExceedsMaxBufferSize() throws Exception {
+        BackendServer backend = new BackendServer("http://upstream:8081");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/large-file");
+
+        properties.getProxy().setMaxResponseSizeBytes(100); // 100 bytes limit for test
+        byte[] largeBody = new byte[250]; // 250 bytes > 100 bytes
+
+        when(httpResponse.body()).thenReturn(largeBody);
+        doReturn(httpResponse).when(httpClient).send(any(HttpRequest.class), any());
+
+        BadGatewayException ex = assertThrows(BadGatewayException.class, () ->
+                proxyService.forward(request, null, backend, "req-overflow")
+        );
+
+        assertTrue(ex.getMessage().contains("exceeds maximum allowed buffer"));
+        assertEquals(0, backend.getActiveRequests());
+    }
 }

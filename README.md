@@ -37,7 +37,8 @@ FluxGate is actively deployed on **Render**:
 | **Traffic Stream & Metrics** | `GET`/`DELETE` | [`/fluxgate/metrics`](https://fluxgate-bvjt.onrender.com/fluxgate/metrics) | Real-time stream of recent transactions, cache hit badges, status code breakdowns, and latency metrics |
 | **Strategy Control** | `GET`/`POST` | [`/fluxgate/strategy`](https://fluxgate-bvjt.onrender.com/fluxgate/strategy) | View or update active load balancing strategy dynamically (Round Robin, Weighted, Least Conn, Random) |
 | **Manual Probe** | `POST` | `/fluxgate/health-check` | Triggers an immediate health probe across all registered backends |
-| **Dynamic Backends & Weights** | `POST`/`DELETE` | `/fluxgate/backends` | Add, remove, or update backend instance weights dynamically at runtime |
+| **Dynamic Backends & Weights** | `POST`/`DELETE` | `/fluxgate/backends` | Add, remove, update weights, or drain nodes (`/fluxgate/backends/drain`) for zero-downtime maintenance |
+| **Session Affinity (Sticky)** | `GET`/`POST` | `/fluxgate/affinity` | Inspect or dynamically toggle cookie-based (`FLUXGATE_AFFINITY`) session affinity |
 | **Reverse Proxy Route** | `ANY` | [`/hello`](https://fluxgate-bvjt.onrender.com/hello) | Transparently balanced, cached, coalesced, circuit-protected & rate-limited reverse proxy route |
 
 ---
@@ -87,7 +88,7 @@ Clients  ────────▶ [ FluxGate:8080 ] ────────�
 git clone https://github.com/SohamSood/FLuxGate.git
 cd FLuxGate
 
-# Run all tests (50 passing unit & integration tests)
+# Run all tests (155 passing unit & integration tests)
 ./mvnw clean test
 
 # Run application locally on port 8080
@@ -182,11 +183,16 @@ X-Upstream-Backend: http://localhost:8082
 | `fluxgate.demo-backends.enabled` | `true` | `FLUXGATE_DEMO_BACKENDS_ENABLED` | Auto-start embedded workers for single-container cloud hosting |
 | `fluxgate.cache.enabled` | `true` | `FLUXGATE_CACHE_ENABLED` | Enable in-memory RFC 7234 edge response caching |
 | `fluxgate.cache.default-ttl-seconds` | `30` | `FLUXGATE_CACHE_TTL` | Default time-to-live for cached GET responses |
-| `fluxgate.cache.max-entries` | `500` | `FLUXGATE_CACHE_MAX_ENTRIES` | Maximum concurrent cached responses before LRU eviction |
+| `fluxgate.cache.max-entries` | `500` | `FLUXGATE_CACHE_MAX_ENTRIES` | Maximum concurrent cached responses before capacity-based eviction (expired entries first, then 10% of remaining) |
 | `fluxgate.health-check.interval-ms` | `10000` | `FLUXGATE_HEALTH_INTERVAL` | Health check probe frequency (ms) |
 | `fluxgate.health-check.timeout-ms` | `2000` | `FLUXGATE_HEALTH_TIMEOUT` | Timeout per probe (ms) |
 | `fluxgate.proxy.connect-timeout-ms` | `3000` | - | Timeout when connecting to upstream backends |
 | `fluxgate.proxy.read-timeout-ms` | `10000` | - | Upstream response read timeout |
+| `fluxgate.security.enabled` | `true` | `FLUXGATE_SECURITY_ENABLED` | Enable IP access firewall |
+| `fluxgate.security.blocked-ips` | `[]` | `FLUXGATE_BLOCKED_IPS` | Comma-separated blocked IPs |
+| `fluxgate.security.allowed-ips` | `[]` | `FLUXGATE_ALLOWED_IPS` | Comma-separated allowed IPs (allowlist mode) |
+| `fluxgate.security.trusted-proxies` | `[]` | `FLUXGATE_TRUSTED_PROXIES` | Comma-separated trusted proxy IPs or CIDR ranges; X-Forwarded-For is only honored from these |
+| `fluxgate.security.admin-token` | (empty) | `FLUXGATE_ADMIN_TOKEN` | Admin token for management endpoints (`/fluxgate/*` except `/fluxgate/health`); when empty, endpoints are unauthenticated |
 
 ---
 
@@ -206,6 +212,15 @@ FLUXGATE_BACKENDS=https://api1.yourdomain.com,https://api2.yourdomain.com
 
 ---
 
+## 🔒 Security
+
+- **IP Access Firewall:** Dynamic blocklist/allowlist to shield backends (`/fluxgate/ip-filter`).
+- **Admin Authentication:** Management endpoints (`/fluxgate/*` except `/fluxgate/health`) are protected by the `X-Admin-Token` header when `FLUXGATE_ADMIN_TOKEN` is configured. Unauthenticated requests receive `401 Unauthorized`. When the token is not configured, endpoints remain open for backwards compatibility (not recommended for production).
+- **Trusted Proxy Handling:** Client IP extraction for rate limiting and firewalling only trusts `X-Forwarded-For` / `X-Real-IP` when the immediate connection originates from a configured trusted proxy (IP or CIDR). Otherwise, the direct socket remote address is used, preventing IP spoofing.
+- **Security Headers:** `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN` are injected on all responses.
+- **No Credential Leakage:** Admin tokens are never logged or echoed in error responses.
+
+---
 ## 🛠️ Project Structure
 
 ```
@@ -218,10 +233,19 @@ FLuxGate/
 │   ├── main/
 │   │   ├── java/com/fluxgate/
 │   │   │   ├── config/        # FluxGateProperties, AppConfig
-│   │   │   ├── controller/    # DashboardController, ReverseProxyController, FluxGateManagementController
-│   │   │   ├── model/         # BackendServer, ProxyResponse, ErrorResponse
-│   │   │   ├── service/       # BackendRegistry, HealthCheckService, ProxyService, EmbeddedBackendService
+│   │   │   ├── controller/    # DashboardController, ReverseProxyController
+│   │   │   │   ├── cache/     # CacheController
+│   │   │   │   ├── monitoring/ # HealthController, StatusController, MetricsController
+│   │   │   │   ├── resilience/ # CircuitBreakerController
+│   │   │   │   ├── routing/    # BackendController
+│   │   │   │   ├── security/   # IpFilterController
+│   │   │   │   ├── strategy/   # StrategyController
+│   │   │   ├── model/         # BackendServer, ProxyResponse, ErrorResponse, CacheStatus, ...
+│   │   │   ├── resilience/    # CircuitBreaker, CircuitBreakerManager, CircuitBreakerState
+│   │   │   ├── security/      # AdminAuthenticationFilter
+│   │   │   ├── service/       # BackendRegistry, HealthCheckService, ProxyService, EmbeddedBackendService, ...
 │   │   │   └── strategy/      # LoadBalancingStrategy, RoundRobin, LeastConnections, Random, StrategyManager
+│   │   │   └── util/          # ProxyHeaderUtils
 │   │   └── resources/
 │   │       └── application.properties
 │   └── test/
