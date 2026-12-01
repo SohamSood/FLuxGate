@@ -8,6 +8,10 @@ import com.fluxgate.service.HealthCheckService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.UnknownHostException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -50,6 +54,10 @@ public class BackendController {
             } catch (NumberFormatException ignored) {}
         }
         String sanitized = BackendServer.sanitizeUrl(url);
+        String validationError = validateBackendUrl(sanitized);
+        if (validationError != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", validationError));
+        }
         BackendServer server = backendRegistry.registerBackend(sanitized, weight);
         healthCheckService.checkBackend(server);
 
@@ -57,6 +65,42 @@ public class BackendController {
                 "message", "Backend registered successfully",
                 "backend", server
         ));
+    }
+
+    private String validateBackendUrl(String url) {
+        URI uri;
+        try {
+            uri = new URI(url);
+        } catch (URISyntaxException e) {
+            return "Invalid backend URL syntax";
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+            return "Only http and https backend schemes are permitted";
+        }
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            return "Backend URL must include a valid host";
+        }
+        if ("metadata.google.internal".equalsIgnoreCase(host) || host.toLowerCase().endsWith(".internal")) {
+            return "Internal metadata hosts are not permitted";
+        }
+
+        boolean allowPrivate = properties.getSecurity() != null && properties.getSecurity().isAllowPrivateBackends();
+        try {
+            InetAddress[] addresses = InetAddress.getAllByName(host);
+            for (InetAddress addr : addresses) {
+                if (addr.isLinkLocalAddress() || addr.isMulticastAddress() || addr.isAnyLocalAddress()) {
+                    return "Link-local, multicast, and wildcard backend addresses are not permitted";
+                }
+                if (!allowPrivate && (addr.isLoopbackAddress() || addr.isSiteLocalAddress())) {
+                    return "Private and loopback backend addresses are not permitted";
+                }
+            }
+        } catch (UnknownHostException e) {
+            return "Backend host could not be resolved";
+        }
+        return null;
     }
 
     /**

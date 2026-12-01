@@ -88,4 +88,25 @@ class AdminAuthenticationFilterTest {
         assertTrue(lockoutResp.getContentAsString().contains("Too Many Requests"));
         assertEquals("60", lockoutResp.getHeader("Retry-After"));
     }
+
+    @Test
+    @DisplayName("Should fail closed with 401 when adminToken is not configured")
+    void testFailClosedWhenTokenUnconfigured() throws Exception {
+        FluxGateProperties unconfiguredProps = new FluxGateProperties();
+        unconfiguredProps.getSecurity().setAdminToken(null);
+        AdminAuthenticationFilter unconfiguredFilter = new AdminAuthenticationFilter(unconfiguredProps);
+
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/fluxgate/status");
+        MockHttpServletResponse resp = new MockHttpServletResponse();
+        unconfiguredFilter.doFilterInternal(req, resp, new MockFilterChain());
+
+        assertEquals(401, resp.getStatus());
+        assertTrue(resp.getContentAsString().contains("not configured"));
+
+        // Health probe should still remain accessible
+        MockHttpServletRequest healthReq = new MockHttpServletRequest("GET", "/fluxgate/health");
+        MockHttpServletResponse healthResp = new MockHttpServletResponse();
+        unconfiguredFilter.doFilterInternal(healthReq, healthResp, new MockFilterChain());
+        assertEquals(200, healthResp.getStatus());
+    }
 }

@@ -79,6 +79,24 @@ public class ResponseCacheService {
             return;
         }
 
+        // Never cache responses carrying Set-Cookie or non-cacheable Cache-Control directives
+        if (entry.headers() != null) {
+            if (entry.headers().containsKey("Set-Cookie")) {
+                return;
+            }
+            List<String> ccValues = entry.headers().get("Cache-Control");
+            if (ccValues != null) {
+                for (String cc : ccValues) {
+                    if (cc != null) {
+                        String lower = cc.toLowerCase();
+                        if (lower.contains("no-store") || lower.contains("no-cache") || lower.contains("private")) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
         // Capacity protection: if size exceeds maxEntries, evict expired or first found
         if (cache.size() >= maxEntries) {
             evictExcess();

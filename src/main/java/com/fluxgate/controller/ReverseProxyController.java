@@ -120,7 +120,8 @@ public class ReverseProxyController {
     /**
      * Builds enriched response headers from a proxy pipeline result.
      */
-    private HttpHeaders enrichResponse(ProxyPipelineResult result, RateLimitResult rateLimitResult, String requestId) {
+    private HttpHeaders enrichResponse(ProxyPipelineResult result, RateLimitResult rateLimitResult,
+                                       String requestId, boolean isSecure) {
         ProxyHeaderUtils.ResponseEnrichment enrichment = new ProxyHeaderUtils.ResponseEnrichment(
                 result.cacheStatus(),
                 result.coalesced(),
@@ -134,7 +135,7 @@ public class ReverseProxyController {
         );
         HttpHeaders headers = ProxyHeaderUtils.createProxiedResponseHeaders(result.response(), enrichment);
         if (sessionAffinityService != null && sessionAffinityService.isEnabled() && result.originBackend() != null) {
-            headers.add("Set-Cookie", sessionAffinityService.createAffinityCookie(result.originBackend()));
+            headers.add("Set-Cookie", sessionAffinityService.createAffinityCookie(result.originBackend(), isSecure));
             headers.set("X-FluxGate-Affinity", result.originBackend());
         }
         return headers;
@@ -172,7 +173,8 @@ public class ReverseProxyController {
         String queryString = request.getQueryString();
         String cacheKey = ProxyHeaderUtils.buildCacheKey(method, uri, queryString);
         boolean isCacheableMethod = "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method);
-        boolean cacheBypassRequested = ProxyHeaderUtils.isBypassCacheRequested(request);
+        boolean hasAuthContext = request.getHeader("Authorization") != null || request.getHeader("Cookie") != null;
+        boolean cacheBypassRequested = ProxyHeaderUtils.isBypassCacheRequested(request) || hasAuthContext;
 
         ProxyExecutionPipeline.DispatchContext context = new ProxyExecutionPipeline.DispatchContext(
                 body, cacheKey, isCacheableMethod, cacheBypassRequested, requestId
@@ -193,7 +195,7 @@ public class ReverseProxyController {
         recordMetrics(clientIp, method, uri, result);
 
         // 6. Enrich and return response
-        HttpHeaders responseHeaders = enrichResponse(result, rateLimitResult, requestId);
+        HttpHeaders responseHeaders = enrichResponse(result, rateLimitResult, requestId, request.isSecure());
 
         return ResponseEntity
                 .status(result.response().getStatusCode())

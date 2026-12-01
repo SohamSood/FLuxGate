@@ -109,9 +109,16 @@ public class SessionAffinityService {
      * Generates a Set-Cookie header string to pin subsequent client requests to the given backend.
      */
     public String createAffinityCookie(String backendUrl) {
+        return createAffinityCookie(backendUrl, false);
+    }
+
+    /**
+     * Generates a Set-Cookie header string with optional Secure attribute when served over HTTPS.
+     */
+    public String createAffinityCookie(String backendUrl, boolean secure) {
         String encoded = encodeBackendUrl(backendUrl);
-        return String.format("%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax",
-                cookieName, encoded, maxAgeSeconds);
+        return String.format("%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax%s",
+                cookieName, encoded, maxAgeSeconds, secure ? "; Secure" : "");
     }
 
     public static String encodeBackendUrl(String url) {

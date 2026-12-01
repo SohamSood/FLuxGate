@@ -37,7 +37,7 @@ public class AppConfig {
         this.httpClient = HttpClient.newBuilder()
                 .executor(exec)
                 .connectTimeout(Duration.ofMillis(properties.getProxy().getConnectTimeoutMs()))
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
         return this.httpClient;
     }

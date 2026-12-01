@@ -209,4 +209,19 @@ class ProxyHeaderUtilsTest {
         assertEquals("nosniff", headers.getFirst("X-Content-Type-Options"));
         assertEquals("SAMEORIGIN", headers.getFirst("X-Frame-Options"));
     }
+
+    @Test
+    @DisplayName("Should overwrite spoofed X-Forwarded-For from untrusted client when copying headers")
+    void testCopyRequestHeadersStripsSpoofedXff() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("203.0.113.10");
+        request.addHeader("X-Forwarded-For", "127.0.0.1");
+
+        java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create("http://localhost:8081/test"));
+        ProxyHeaderUtils.copyRequestHeaders(request, builder, new BackendServer("http://localhost:8081"), "req-1", Set.of());
+
+        java.net.http.HttpRequest built = builder.build();
+        assertEquals(List.of("203.0.113.10"), built.headers().allValues("X-Forwarded-For"));
+    }
 }

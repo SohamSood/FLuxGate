@@ -328,6 +328,7 @@ public class FluxGateProperties {
          * Never hardcode a value here.
          */
         private String adminToken;
+        private boolean allowPrivateBackends = false;
 
         public boolean isEnabled() {
             return enabled;
@@ -367,6 +368,14 @@ public class FluxGateProperties {
 
         public void setAdminToken(String adminToken) {
             this.adminToken = adminToken;
+        }
+
+        public boolean isAllowPrivateBackends() {
+            return allowPrivateBackends;
+        }
+
+        public void setAllowPrivateBackends(boolean allowPrivateBackends) {
+            this.allowPrivateBackends = allowPrivateBackends;
         }
     }
 

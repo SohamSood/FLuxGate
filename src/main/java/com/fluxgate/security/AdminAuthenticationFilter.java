@@ -11,9 +11,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * Servlet filter that protects FluxGate management endpoints ({@code /fluxgate/*})
@@ -35,14 +38,22 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
     private static final Set<String> MANAGEMENT_PATH_PREFIXES = Set.of("/fluxgate/");
     private static final int MAX_FAILED_ATTEMPTS = 10;
     private static final long LOCKOUT_DURATION_MS = 60_000L; // 60s lockout window
+    private static final int MAX_TRACKED_IPS = 10_000;
 
     private final String adminToken;
+    private final Set<String> trustedProxies;
     private final ConcurrentHashMap<String, FailedAttemptTracker> failedAttempts = new ConcurrentHashMap<>();
 
     public AdminAuthenticationFilter(FluxGateProperties properties) {
         this.adminToken = properties.getSecurity() != null
                 ? properties.getSecurity().getAdminToken()
                 : null;
+        this.trustedProxies = properties.getSecurity() != null && properties.getSecurity().getTrustedProxies() != null
+                ? properties.getSecurity().getTrustedProxies().stream()
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.toSet())
+                : Set.of();
     }
 
     @Override
@@ -54,11 +65,15 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
         // Health probe is intentionally exempt so orchestrators (Render/K8s/ECS) can
-        // scrape it without credentials. All other management endpoints are protected.
-        if (isManagementPath(path) && !HEALTH_PATH.equals(path)
-                && adminToken != null && !adminToken.isBlank()) {
+        // scrape it without credentials. All other management endpoints fail closed.
+        if (isManagementPath(path) && !HEALTH_PATH.equals(path)) {
+            if (adminToken == null || adminToken.isBlank()) {
+                sendUnconfigured(response);
+                return;
+            }
 
-            String clientIp = ProxyHeaderUtils.extractClientIp(request);
+            String clientIp = ProxyHeaderUtils.extractClientIp(request, trustedProxies);
+            evictExpiredTrackersIfNeeded();
             FailedAttemptTracker tracker = failedAttempts.computeIfAbsent(clientIp, k -> new FailedAttemptTracker());
 
             if (tracker.isLockedOut()) {
@@ -67,7 +82,7 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
             }
 
             String providedToken = request.getHeader("X-Admin-Token");
-            if (!adminToken.equals(providedToken)) {
+            if (!constantTimeEquals(adminToken, providedToken)) {
                 tracker.recordFailure();
                 sendUnauthorized(response);
                 return;
@@ -77,6 +92,27 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static boolean constantTimeEquals(String expected, String actual) {
+        if (expected == null || actual == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                actual.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    private void evictExpiredTrackersIfNeeded() {
+        if (failedAttempts.size() < MAX_TRACKED_IPS) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        failedAttempts.entrySet().removeIf(entry -> entry.getValue().isExpired(now));
+        if (failedAttempts.size() >= MAX_TRACKED_IPS) {
+            failedAttempts.clear();
+        }
     }
 
     private boolean isManagementPath(String path) {
@@ -97,6 +133,13 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
         response.setHeader("X-Proxy-By", "FluxGate-Auth");
         // Never echo the expected or provided token in the response body.
         response.getWriter().write("{\"error\":\"Unauthorized\",\"message\":\"Admin authentication required for management endpoints.\"}");
+    }
+
+    private void sendUnconfigured(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setHeader("X-Proxy-By", "FluxGate-Auth");
+        response.getWriter().write("{\"error\":\"Unauthorized\",\"message\":\"Admin authentication is not configured. Set FLUXGATE_ADMIN_TOKEN to enable management endpoints.\"}");
     }
 
     private void sendLockedOut(HttpServletResponse response) throws IOException {
@@ -131,6 +174,10 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
             count.set(0);
             lockoutUntil = 0L;
             windowStartTime = System.currentTimeMillis();
+        }
+
+        boolean isExpired(long now) {
+            return now >= lockoutUntil && (now - windowStartTime) > LOCKOUT_DURATION_MS;
         }
     }
 }

@@ -192,21 +192,44 @@ public final class ProxyHeaderUtils {
     }
 
     /**
+     * Headers controlled by the proxy that must not be blindly copied from untrusted clients.
+     */
+    private static final Set<String> PROXY_CONTROLLED_HEADERS = Set.of(
+            "x-forwarded-for",
+            "x-real-ip",
+            "x-forwarded-proto",
+            "x-forwarded-host",
+            "x-forwarded-port"
+    );
+
+    /**
      * Copies allowable incoming request headers to the upstream HttpRequest builder,
      * stripping hop-by-hop headers and adding standard X-Forwarded-* and X-Request-Id headers.
      */
     public static void copyRequestHeaders(HttpServletRequest request, HttpRequest.Builder builder, BackendServer backend) {
-        copyRequestHeaders(request, builder, backend, resolveRequestId(request));
+        copyRequestHeaders(request, builder, backend, resolveRequestId(request), Set.of());
     }
 
     public static void copyRequestHeaders(HttpServletRequest request, HttpRequest.Builder builder, BackendServer backend, String requestId) {
+        copyRequestHeaders(request, builder, backend, requestId, Set.of());
+    }
+
+    public static void copyRequestHeaders(HttpServletRequest request,
+                                          HttpRequest.Builder builder,
+                                          BackendServer backend,
+                                          String requestId,
+                                          Set<String> trustedProxies) {
+        String remoteAddr = request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
+        boolean fromTrustedProxy = isTrustedProxy(remoteAddr, trustedProxies);
+
         Enumeration<String> headerNames = request.getHeaderNames();
         if (headerNames != null) {
             while (headerNames.hasMoreElements()) {
                 String headerName = headerNames.nextElement();
                 if (headerName == null) continue;
 
-                if (HOP_BY_HOP_HEADERS.contains(headerName.toLowerCase())) {
+                String lower = headerName.toLowerCase();
+                if (HOP_BY_HOP_HEADERS.contains(lower) || PROXY_CONTROLLED_HEADERS.contains(lower)) {
                     continue;
                 }
 
@@ -226,17 +249,22 @@ public final class ProxyHeaderUtils {
             }
         }
 
-        // Add standard X-Forwarded-* headers
-        String clientIp = request.getHeader("X-Forwarded-For");
-        if (clientIp == null || clientIp.isBlank()) {
-            clientIp = request.getRemoteAddr();
-        } else {
-            clientIp = clientIp + ", " + request.getRemoteAddr();
+        // Add standard X-Forwarded-* headers without trusting spoofed headers from untrusted clients.
+        String forwardedFor = remoteAddr;
+        if (fromTrustedProxy) {
+            String existingXff = request.getHeader("X-Forwarded-For");
+            if (existingXff != null && !existingXff.isBlank()) {
+                forwardedFor = existingXff + ", " + remoteAddr;
+            }
         }
-        builder.header("X-Forwarded-For", clientIp);
-        builder.header("X-Forwarded-Proto", request.getScheme());
-        builder.header("X-Forwarded-Host", request.getHeader("Host") != null ? request.getHeader("Host") : request.getServerName());
-        builder.header("X-Forwarded-Port", String.valueOf(request.getServerPort()));
+        builder.header("X-Forwarded-For", forwardedFor);
+        builder.header("X-Forwarded-Proto", fromTrustedProxy && request.getHeader("X-Forwarded-Proto") != null
+                ? request.getHeader("X-Forwarded-Proto") : request.getScheme());
+        builder.header("X-Forwarded-Host", fromTrustedProxy && request.getHeader("X-Forwarded-Host") != null
+                ? request.getHeader("X-Forwarded-Host")
+                : (request.getHeader("Host") != null ? request.getHeader("Host") : request.getServerName()));
+        builder.header("X-Forwarded-Port", fromTrustedProxy && request.getHeader("X-Forwarded-Port") != null
+                ? request.getHeader("X-Forwarded-Port") : String.valueOf(request.getServerPort()));
         if (requestId != null && !requestId.isBlank()) {
             builder.header("X-Request-Id", requestId);
         }

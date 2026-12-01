@@ -107,5 +107,23 @@ class ResponseCacheServiceTest {
         assertEquals(50.0, (Double) stats.get("hitRatioPercent"));
         assertEquals(1, stats.get("entriesCount"));
     }
+
+    @Test
+    void testDoesNotCacheSetCookieOrPrivateResponses() {
+        HttpHeaders setCookieHeaders = new HttpHeaders();
+        setCookieHeaders.add("Set-Cookie", "session=abc123; HttpOnly");
+        cacheService.put("GET:/session", new ResponseCacheService.CacheEntry(200, setCookieHeaders, "ok".getBytes(StandardCharsets.UTF_8), "backend", 0));
+        assertFalse(cacheService.get("GET:/session").isPresent());
+
+        HttpHeaders privateHeaders = new HttpHeaders();
+        privateHeaders.add("Cache-Control", "private, max-age=60");
+        cacheService.put("GET:/profile", new ResponseCacheService.CacheEntry(200, privateHeaders, "secret".getBytes(StandardCharsets.UTF_8), "backend", 0));
+        assertFalse(cacheService.get("GET:/profile").isPresent());
+
+        HttpHeaders noStoreHeaders = new HttpHeaders();
+        noStoreHeaders.add("Cache-Control", "no-store");
+        cacheService.put("GET:/token", new ResponseCacheService.CacheEntry(200, noStoreHeaders, "tok".getBytes(StandardCharsets.UTF_8), "backend", 0));
+        assertFalse(cacheService.get("GET:/token").isPresent());
+    }
 }
 

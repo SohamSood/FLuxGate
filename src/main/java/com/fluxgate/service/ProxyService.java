@@ -17,6 +17,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Executes transparent HTTP request forwarding to an upstream backend and returns the response.
@@ -28,10 +30,17 @@ public class ProxyService {
 
     private final HttpClient httpClient;
     private final FluxGateProperties properties;
+    private final Set<String> trustedProxies;
 
     public ProxyService(HttpClient httpClient, FluxGateProperties properties) {
         this.httpClient = httpClient;
         this.properties = properties;
+        this.trustedProxies = properties.getSecurity() != null && properties.getSecurity().getTrustedProxies() != null
+                ? properties.getSecurity().getTrustedProxies().stream()
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.toSet())
+                : Set.of();
     }
 
     /**
@@ -60,7 +69,7 @@ public class ProxyService {
                     .timeout(Duration.ofMillis(properties.getProxy().getReadTimeoutMs()));
 
             // Copy allowed headers and inject standard X-Forwarded-* and X-Request-Id headers
-            ProxyHeaderUtils.copyRequestHeaders(request, requestBuilder, backend, requestId);
+            ProxyHeaderUtils.copyRequestHeaders(request, requestBuilder, backend, requestId, trustedProxies);
 
             // Set HTTP method and body payload
             setMethodAndBody(requestBuilder, method, body);

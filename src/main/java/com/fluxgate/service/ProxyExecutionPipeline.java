@@ -93,12 +93,12 @@ public class ProxyExecutionPipeline {
 
         if (isCacheableMethod) {
             coalescedResult = requestCoalescingService.execute(cacheKey,
-                    () -> executeWithFailover(request, body, cacheKey, true, requestId));
+                    () -> executeWithFailover(request, body, cacheKey, true, cacheBypassRequested, requestId));
         } else {
             // State mutation: invalidate cache and dispatch directly without coalescing
             responseCacheService.invalidatePath(request.getRequestURI());
             RequestCoalescingService.CoalescedExecutionResult exec =
-                    executeWithFailover(request, body, cacheKey, false, requestId);
+                    executeWithFailover(request, body, cacheKey, false, true, requestId);
             coalescedResult = new RequestCoalescingService.CoalescedResult(
                     exec.getResponse(), false, 0, exec.getOriginBackend(),
                     exec.getFailoverAttempts(), exec.getFailoverOrigin()
@@ -149,7 +149,8 @@ public class ProxyExecutionPipeline {
      * Never forwards a request to a backend whose circuit breaker is OPEN.
      */
     private RequestCoalescingService.CoalescedExecutionResult executeWithFailover(
-            HttpServletRequest request, byte[] body, String cacheKey, boolean isCacheableMethod, String requestId) {
+            HttpServletRequest request, byte[] body, String cacheKey, boolean isCacheableMethod,
+            boolean cacheBypassRequested, String requestId) {
 
         BackendServer backend = selectInitialBackend(request, request.getRequestURI());
 
@@ -215,8 +216,8 @@ public class ProxyExecutionPipeline {
             circuitBreakerManager.recordSuccess(activeBackend.getUrl());
         }
 
-        // Cache successful idempotent responses
-        if (isCacheableMethod && responseCacheService.isEnabled()
+        // Cache successful idempotent responses unless bypass/auth context is active
+        if (isCacheableMethod && !cacheBypassRequested && responseCacheService.isEnabled()
                 && proxyResponse.getStatusCode() >= 200 && proxyResponse.getStatusCode() < 300) {
             responseCacheService.put(cacheKey, new ResponseCacheService.CacheEntry(
                     proxyResponse.getStatusCode(),
