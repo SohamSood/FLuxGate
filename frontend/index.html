@@ -1,833 +1,861 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FluxGate Dashboard | Reverse Proxy & Load Balancer</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FluxGate — Enterprise Reverse Proxy, Edge Cache Accelerator & Traffic Guardian</title>
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
   <style>
-    :root {
-      --bg: #090d16;
-      --card-bg: #111827;
-      --card-border: #1f293d;
-      --card-hover: #162032;
-      --text-main: #f3f4f6;
-      --text-muted: #9ca3af;
-      --primary: #6366f1;
-      --primary-hover: #4f46e5;
-      --emerald: #10b981;
-      --emerald-glow: rgba(16, 185, 129, 0.25);
-      --rose: #ef4444;
-      --rose-glow: rgba(239, 68, 68, 0.25);
-      --amber: #f59e0b;
-      --cyan: #06b6d4;
-      --purple: #a855f7;
+    /* ==========================================================================
+       THEME TOKENS — HARDWARE & EDITORIAL PALETTES
+       ========================================================================== */
+    :root,
+    [data-theme="paper"] {
+      --bg-canvas: #F6F4EF;
+      --bg-sidebar: #EFECE5;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F2EFE9;
+      --bg-hover: #EAE6DD;
+      --border-hairline: #E3DFD6;
+      --border-strong: #D1CCC0;
+
+      --text-primary: #181816;
+      --text-secondary: #6A665E;
+      --text-muted: #8E897F;
+
+      --accent: #D9480F;
+      --accent-hover: #B83B0A;
+      --accent-tint: #FFF1EB;
+      --accent-border: #F5C2AD;
+      --accent-fg: #FFFFFF;
+
+      --ok: #15803D;
+      --ok-tint: #ECFDF5;
+      --ok-border: #BBF7D0;
+
+      --warn: #B45309;
+      --warn-tint: #FEF3C7;
+      --warn-border: #FDE68A;
+
+      --err: #B91C1C;
+      --err-tint: #FEF2F2;
+      --err-border: #FECACA;
+
+      --term-bg: #1B1A18;
+      --term-header: #24221F;
+      --term-border: #33302B;
+      --term-text: #E7E3DA;
+      --term-muted: #8C867B;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    [data-theme="graphite"] {
+      --bg-canvas: #141311;
+      --bg-sidebar: #100F0D;
+      --bg-surface: #1D1C19;
+      --bg-subtle: #252320;
+      --bg-hover: #2C2A26;
+      --border-hairline: #2E2C27;
+      --border-strong: #3E3B34;
+
+      --text-primary: #F3EFE6;
+      --text-secondary: #9A9488;
+      --text-muted: #706B61;
+
+      --accent: #E09132;
+      --accent-hover: #C87D23;
+      --accent-tint: rgba(224, 145, 50, 0.14);
+      --accent-border: rgba(224, 145, 50, 0.36);
+      --accent-fg: #141311;
+
+      --ok: #4CA973;
+      --ok-tint: rgba(76, 169, 115, 0.14);
+      --ok-border: rgba(76, 169, 115, 0.34);
+
+      --warn: #E09132;
+      --warn-tint: rgba(224, 145, 50, 0.14);
+      --warn-border: rgba(224, 145, 50, 0.34);
+
+      --err: #E05252;
+      --err-tint: rgba(224, 82, 82, 0.14);
+      --err-border: rgba(224, 82, 82, 0.34);
+
+      --term-bg: #0D0C0B;
+      --term-header: #171614;
+      --term-border: #2E2C27;
+      --term-text: #EAE4D7;
+      --term-muted: #787267;
+    }
+
+    [data-theme="sage"] {
+      --bg-canvas: #F1F4F2;
+      --bg-sidebar: #E8EEEA;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #ECF1EE;
+      --bg-hover: #E1E9E4;
+      --border-hairline: #DCE3DF;
+      --border-strong: #C5D1CA;
+
+      --text-primary: #13211C;
+      --text-secondary: #5B6E66;
+      --text-muted: #7F9189;
+
+      --accent: #1B5E4B;
+      --accent-hover: #144A3B;
+      --accent-tint: #E7F3EF;
+      --accent-border: #B5D9CD;
+      --accent-fg: #FFFFFF;
+
+      --ok: #15803D;
+      --ok-tint: #ECFDF5;
+      --ok-border: #BBF7D0;
+
+      --warn: #C2410C;
+      --warn-tint: #FFF7ED;
+      --warn-border: #FED7AA;
+
+      --err: #B91C1C;
+      --err-tint: #FEF2F2;
+      --err-border: #FECACA;
+
+      --term-bg: #151E1B;
+      --term-header: #1C2824;
+      --term-border: #2B3B35;
+      --term-text: #E2EBE7;
+      --term-muted: #7D948B;
+    }
+
+    /* Base Styling */
     body {
-      background: var(--bg);
-      color: var(--text-main);
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      padding: 24px;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
-    .container {
-      max-width: 1240px;
-      margin: 0 auto;
-      width: 100%;
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
     }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding-bottom: 24px;
-      border-bottom: 1px solid var(--card-border);
-      margin-bottom: 28px;
+
+    /* Semantic Utility Classes powered by CSS Variables */
+    .bg-canvas { background-color: var(--bg-canvas); }
+    .bg-sidebar { background-color: var(--bg-sidebar); }
+    .bg-surface { background-color: var(--bg-surface); }
+    .bg-subtle { background-color: var(--bg-subtle); }
+    .hover-subtle:hover { background-color: var(--bg-hover); }
+
+    .text-primary { color: var(--text-primary); }
+    .text-secondary { color: var(--text-secondary); }
+    .text-muted { color: var(--text-muted); }
+
+    .border-hairline { border-color: var(--border-hairline); }
+    .border-strong { border-color: var(--border-strong); }
+
+    .fg-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      transition: border-color 0.15s ease, background-color 0.2s ease;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    .fg-card:hover {
+      border-color: var(--border-strong);
     }
-    .brand-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+
+    .fg-input {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      transition: border-color 0.15s ease;
     }
-    .brand h1 {
-      font-size: 24px;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      background: linear-gradient(to right, #ffffff, #94a3b8);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .fg-input:focus {
+      outline: none;
+      border-color: var(--accent);
     }
-    .brand p {
-      font-size: 13px;
+    .fg-input::placeholder {
       color: var(--text-muted);
     }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: 600;
-      font-family: 'JetBrains Mono', monospace;
+
+    /* Buttons */
+    .btn-accent {
+      background-color: var(--accent);
+      color: var(--accent-fg);
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
     }
-    .badge-online {
-      background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.3);
+    .btn-accent:hover {
+      background-color: var(--accent-hover);
     }
-    .badge-degraded {
-      background: rgba(239, 68, 68, 0.15);
-      color: #f87171;
-      border: 1px solid rgba(239, 68, 68, 0.3);
-    }
-    .badge-warning {
-      background: rgba(245, 158, 11, 0.15);
-      color: #fbbf24;
-      border: 1px solid rgba(245, 158, 11, 0.3);
-    }
-    .circuit-pill-closed {
-      background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 11px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .circuit-pill-open {
-      background: rgba(239, 68, 68, 0.15);
-      color: #f87171;
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 11px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .circuit-pill-half {
-      background: rgba(245, 158, 11, 0.15);
-      color: #fbbf24;
-      border: 1px solid rgba(245, 158, 11, 0.3);
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 11px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: currentColor;
-      box-shadow: 0 0 8px currentColor;
-      animation: pulse 2s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
-    }
-    /* Stats row */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 16px;
-      margin-bottom: 28px;
-    }
-    .stat-card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 18px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-    .stat-card:hover {
-      border-color: rgba(99, 102, 241, 0.4);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-    }
-    .stat-label {
-      font-size: 11px;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-    }
-    .stat-value {
-      font-size: 24px;
-      font-weight: 700;
-      font-family: 'JetBrains Mono', monospace;
-      color: #ffffff;
-    }
-    .stat-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-    .section-title {
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      padding: 24px;
-      margin-bottom: 28px;
-    }
-    /* Strategy switcher */
-    .strategy-group {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .strategy-btn {
-      background: #1e293b;
-      color: var(--text-main);
-      border: 1px solid var(--card-border);
-      padding: 10px 16px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      transition: all 0.2s;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .strategy-btn:hover {
-      background: #334155;
-      border-color: #475569;
-    }
-    .strategy-btn.active {
-      background: var(--primary);
-      color: #ffffff;
-      border-color: var(--primary);
-      box-shadow: 0 0 15px rgba(99, 102, 241, 0.4);
-    }
-    /* Backend grid */
-    .backend-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 16px;
-    }
-    .backend-card {
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      position: relative;
-      transition: transform 0.2s, border-color 0.2s;
-    }
-    .backend-card:hover {
-      transform: translateY(-2px);
-      border-color: #3b82f6;
-    }
-    .backend-card.flash {
-      border-color: #10b981;
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
-    }
-    .backend-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .backend-url {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 14px;
-      font-weight: 600;
-      color: #38bdf8;
-      word-break: break-all;
-    }
-    .backend-metrics {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      background: rgba(0, 0, 0, 0.25);
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-family: 'JetBrains Mono', monospace;
-      text-align: center;
-    }
-    .metric-item span {
-      display: block;
-      color: var(--text-muted);
-      font-size: 10px;
-      margin-bottom: 2px;
-    }
-    .metric-item strong {
-      font-size: 14px;
-      color: #ffffff;
-    }
-    /* Controls and inputs */
-    .btn {
-      background: var(--primary);
-      color: #ffffff;
-      border: none;
-      padding: 9px 18px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-    }
-    .btn:hover {
-      background: var(--primary-hover);
-      box-shadow: 0 0 15px rgba(99, 102, 241, 0.4);
-    }
+
     .btn-secondary {
-      background: #1e293b;
-      color: var(--text-main);
-      border: 1px solid var(--card-border);
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }
     .btn-secondary:hover {
-      background: #334155;
+      background-color: var(--bg-hover);
+      border-color: var(--border-strong);
     }
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.15);
-      color: #f87171;
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      padding: 4px 10px;
-      border-radius: 6px;
+
+    .btn-tint-accent {
+      background-color: var(--accent-tint);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      transition: filter 0.15s ease;
+    }
+    .btn-tint-accent:hover { filter: brightness(0.96); }
+
+    .btn-tint-ok {
+      background-color: var(--ok-tint);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
+    }
+    .btn-tint-warn {
+      background-color: var(--warn-tint);
+      color: var(--warn);
+      border: 1px solid var(--warn-border);
+    }
+    .btn-tint-err {
+      background-color: var(--err-tint);
+      color: var(--err);
+      border: 1px solid var(--err-border);
+    }
+
+    /* Pills */
+    .pill-ok {
+      background-color: var(--ok-tint);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
+    }
+    .pill-warn {
+      background-color: var(--warn-tint);
+      color: var(--warn);
+      border: 1px solid var(--warn-border);
+    }
+    .pill-err {
+      background-color: var(--err-tint);
+      color: var(--err);
+      border: 1px solid var(--err-border);
+    }
+    .pill-accent {
+      background-color: var(--accent-tint);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+    .pill-neutral {
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+    }
+
+    /* Hardware Toggle Switch */
+    .fg-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 38px;
+      height: 20px;
+      border-radius: 9999px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
       cursor: pointer;
-      font-size: 11px;
-      font-weight: 600;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+      flex-shrink: 0;
     }
-    .btn-danger:hover {
-      background: rgba(239, 68, 68, 0.3);
+    .fg-switch[data-checked="true"] {
+      background-color: var(--ok);
+      border-color: var(--ok);
     }
-    .btn-purple {
-      background: rgba(168, 85, 247, 0.2);
-      color: #c084fc;
-      border: 1px solid rgba(168, 85, 247, 0.4);
+    .fg-switch-thumb {
+      position: absolute;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background-color: var(--text-secondary);
+      transition: transform 0.2s ease, background-color 0.2s ease;
     }
-    .btn-purple:hover {
-      background: rgba(168, 85, 247, 0.35);
-      box-shadow: 0 0 15px rgba(168, 85, 247, 0.4);
+    .fg-switch[data-checked="true"] .fg-switch-thumb {
+      transform: translateX(18px);
+      background-color: #FFFFFF;
     }
-    .input-box {
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      color: #ffffff;
-      padding: 9px 14px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-family: 'JetBrains Mono', monospace;
-      outline: none;
-      flex-grow: 1;
+
+    /* Terminal Styling */
+    .fg-terminal {
+      background-color: var(--term-bg);
+      border: 1px solid var(--term-border);
+      color: var(--term-text);
     }
-    .input-box:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 10px rgba(99, 102, 241, 0.3);
+    .fg-terminal-header {
+      background-color: var(--term-header);
+      border-bottom: 1px solid var(--term-border);
+      color: var(--term-muted);
     }
-    /* Table styles */
-    .table-container {
-      overflow-x: auto;
-      border-radius: 12px;
-      border: 1px solid var(--card-border);
-      background: #0f172a;
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
+
+    /* Toast Animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: left;
-      font-size: 13px;
-    }
-    th {
-      background: #1e293b;
-      padding: 12px 16px;
-      font-weight: 600;
-      color: var(--text-muted);
-      border-bottom: 1px solid var(--card-border);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    td {
-      padding: 12px 16px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-    }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: rgba(255, 255, 255, 0.02); }
-    .status-pill {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 11px;
-    }
-    .status-2xx { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-    .status-4xx { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-    .status-5xx { background: rgba(239, 68, 68, 0.2); color: #f87171; }
-    .method-pill {
-      font-weight: 700;
-      color: #818cf8;
-    }
-    .cache-pill-hit {
-      background: rgba(16, 185, 129, 0.2);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 11px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .cache-pill-coalesced {
-      background: rgba(139, 92, 246, 0.25);
-      color: #c084fc;
-      border: 1px solid rgba(139, 92, 246, 0.5);
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 11px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .cache-pill-miss {
-      background: rgba(148, 163, 184, 0.15);
-      color: #94a3b8;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 11px;
-    }
-    .cache-pill-bypass {
-      background: rgba(168, 85, 247, 0.15);
-      color: #c084fc;
-      border: 1px solid rgba(168, 85, 247, 0.3);
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 11px;
-    }
-    .cache-pill-throttled {
-      background: rgba(239, 68, 68, 0.15);
-      color: #f87171;
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 11px;
-    }
-    /* Distribution tracker */
-    .distribution-bar {
-      display: flex;
-      height: 12px;
-      border-radius: 6px;
-      overflow: hidden;
-      margin-top: 12px;
-      background: #1e293b;
-    }
-    .dist-segment {
-      height: 100%;
-      transition: width 0.3s;
-    }
-    .dist-legend {
-      display: flex;
-      gap: 16px;
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 8px;
-      flex-wrap: wrap;
-    }
-    .dist-legend-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .color-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-    }
-    .terminal-box {
-      background: #050811;
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 16px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      line-height: 1.6;
-      color: #a5f3fc;
-      min-height: 120px;
-      max-height: 260px;
-      overflow-y: auto;
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
-    .tester-controls {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-    }
-    footer {
-      margin-top: auto;
-      text-align: center;
-      padding-top: 24px;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-    footer a { color: var(--primary); text-decoration: none; }
+    .toast-enter { animation: toastIn 0.18s ease-out forwards; }
   </style>
 </head>
-<body>
-  <div class="container">
-    <header>
-      <div class="brand">
-        <div class="brand-icon">⚡</div>
-        <div>
-          <h1>FluxGate</h1>
-          <p>Enterprise Reverse Proxy, Edge Cache Accelerator & Traffic Guardian</p>
+<body class="min-h-screen flex overflow-x-hidden">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobile-backdrop" class="fixed inset-0 bg-black/40 z-40 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+
+  <!-- Fixed Slim Left Sidebar (240px on desktop) -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[240px] shrink-0 bg-sidebar border-r border-hairline flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+    <div>
+      <!-- Brand Header -->
+      <div class="h-14 px-4 flex items-center justify-between border-b border-hairline">
+        <div class="flex items-center gap-2.5">
+          <!-- Minimalist Geometric FluxGate SVG Mark -->
+          <div class="w-7 h-7 rounded-md flex items-center justify-center" style="background-color: var(--accent); color: var(--accent-fg);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+              <path d="M4 6h16M4 12h10M4 18h16"></path>
+              <circle cx="18" cy="12" r="2"></circle>
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span class="text-sm font-bold tracking-tight text-primary leading-none">FluxGate</span>
+            <span class="text-[10px] font-mono text-secondary mt-0.5">REVERSE PROXY · v1.4</span>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1 text-secondary hover:text-primary rounded cursor-pointer" aria-label="Close sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <!-- Navigation Views -->
+      <nav class="p-3 space-y-1" aria-label="Dashboard sections">
+        <div class="px-2.5 pb-1.5 pt-1 text-[10px] font-mono font-semibold uppercase tracking-widest text-muted">Control Plane</div>
+
+        <button onclick="switchTab('overview')" data-nav="overview" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+          <span>Overview</span>
+        </button>
+
+        <button onclick="switchTab('policies')" data-nav="policies" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+          <span>Traffic Policies</span>
+        </button>
+
+        <button onclick="switchTab('cluster')" data-nav="cluster" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="7" rx="1"></rect><rect x="2" y="14" width="20" height="7" rx="1"></rect><line x1="6" y1="6.5" x2="6.01" y2="6.5"></line><line x1="6" y1="17.5" x2="6.01" y2="17.5"></line></svg>
+          <span>Cluster &amp; Circuits</span>
+        </button>
+
+        <button onclick="switchTab('console')" data-nav="console" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+          <span>Proxy Console</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Sidebar Footer -->
+    <div class="p-3.5 border-t border-hairline space-y-2">
+      <div class="text-[11px] text-secondary leading-snug">
+        Built with <span class="font-medium text-primary">Java 21 &amp; Spring Boot</span>
+      </div>
+      <a href="https://github.com/soodsoham/FluxGate" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-surface border border-hairline hover-subtle text-[11px] font-medium text-primary transition-colors">
+        <span class="flex items-center gap-2">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+          <span>View on GitHub</span>
+        </span>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace Shell -->
+  <div class="flex-1 flex flex-col min-w-0">
+
+    <!-- Sticky Top Header -->
+    <header class="sticky top-0 z-30 h-14 bg-surface/95 backdrop-blur-sm border-b border-hairline px-4 lg:px-6 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-1.5 rounded-md border border-hairline text-primary hover-subtle cursor-pointer" aria-label="Open menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+        <div class="min-w-0 flex items-center gap-2.5">
+          <h1 id="header-title" class="text-sm font-bold tracking-tight text-primary truncate">Overview</h1>
+          <span class="hidden md:inline text-muted text-xs">/</span>
+          <span id="header-subtitle" class="hidden md:inline text-xs text-secondary truncate">Real-time ingress telemetry &amp; traffic control</span>
         </div>
       </div>
-      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-        <div id="clusterBadge" class="badge badge-online">
-          <span class="pulse-dot"></span>
-          <span id="clusterBadgeText">CONNECTING...</span>
+
+      <!-- Right Controls: Health Pill, 3-Option Theme Switcher, Probe Cluster -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <!-- Live Cluster Health Pill -->
+        <div id="header-health-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium tabular-nums pill-neutral">
+          <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+          <span id="header-health-text">CONNECTING...</span>
         </div>
-        <button class="btn btn-secondary" onclick="triggerHealthCheck()" title="Probe all backends now">
-          🔄 Probe Cluster
+
+        <!-- 3-Option Segmented Theme Switcher -->
+        <div class="flex items-center p-0.5 rounded-md bg-subtle border border-hairline text-[11px] font-medium" role="group" aria-label="Theme Switcher">
+          <button onclick="setTheme('paper')" data-theme-btn="paper" class="theme-btn px-2.5 py-1 rounded transition-colors cursor-pointer">Paper</button>
+          <button onclick="setTheme('graphite')" data-theme-btn="graphite" class="theme-btn px-2.5 py-1 rounded transition-colors cursor-pointer">Graphite</button>
+          <button onclick="setTheme('sage')" data-theme-btn="sage" class="theme-btn px-2.5 py-1 rounded transition-colors cursor-pointer">Sage</button>
+        </div>
+
+        <!-- Probe Cluster Action Button -->
+        <button onclick="probeCluster()" class="btn-accent inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold text-xs cursor-pointer">
+          <svg id="probe-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          <span class="hidden sm:inline">Probe Cluster</span>
         </button>
       </div>
     </header>
 
-    <!-- Top Key Metrics -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-label">Healthy Backends</div>
-        <div class="stat-value" id="healthyCount">- / -</div>
-        <div class="stat-sub" id="healthySub">Probing cluster...</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Active Strategy</div>
-        <div class="stat-value" id="activeStrategy" style="color: #818cf8;">-</div>
-        <div class="stat-sub">Dynamic runtime switching</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">⚡ Edge Cache Hit Ratio</div>
-        <div class="stat-value" id="cacheHitRatio" style="color: #34d399;">0.0%</div>
-        <div class="stat-sub" id="cacheSub">0 hits • 0 entries</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Rate Limiter (Per-IP)</div>
-        <div class="stat-value" id="rateLimitBadge" style="color: #38bdf8; font-size: 20px;">ACTIVE</div>
-        <div class="stat-sub" id="rateLimitSub">Token-bucket protection</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Total Proxied Requests</div>
-        <div class="stat-value" id="totalRequests" style="color: #c084fc;">0</div>
-        <div class="stat-sub" id="blockedCountSub">0 throttled / blocked</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Average Latency</div>
-        <div class="stat-value" id="avgLatency" style="color: #fbbf24;">0.0 ms</div>
-        <div class="stat-sub">Ingress round-trip speed</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">⚡ Circuit Breaker & Failovers</div>
-        <div class="stat-value" id="circuitBreakerStat" style="color: #10b981;">0 OPEN</div>
-        <div class="stat-sub" id="failoverStatSub">0 in-flight failovers</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">🚀 SingleFlight Coalescing</div>
-        <div class="stat-value" id="coalesceStat" style="color: #a78bfa;">0 Saved</div>
-        <div class="stat-sub" id="coalesceSub">Thundering herd shield</div>
-      </div>
-    </div>
+    <!-- Main Content Container -->
+    <main class="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto space-y-5">
 
-    <!-- Strategy Switcher -->
-    <div class="card">
-      <div class="section-title">
-        <span>⚙️ Load Balancing Strategy</span>
-      </div>
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">
-        Select an algorithm to dynamically change request distribution behavior on the fly:
-      </p>
-      <div class="strategy-group" id="strategyButtons">
-        <button class="strategy-btn" onclick="setStrategy('ROUND_ROBIN')">
-          🔄 Round Robin
-        </button>
-        <button class="strategy-btn" onclick="setStrategy('LEAST_CONNECTIONS')">
-          ⚖️ Least Connections
-        </button>
-        <button class="strategy-btn" onclick="setStrategy('RANDOM')">
-          🎲 Random
-        </button>
-        <button class="strategy-btn" onclick="setStrategy('WEIGHTED_ROUND_ROBIN')">
-          ⚖️ Smooth Weighted
-        </button>
-      </div>
-    </div>
+      <!-- ================================================================= -->
+      <!-- VIEW 1: OVERVIEW                                                  -->
+      <!-- ================================================================= -->
+      <section id="view-overview" class="space-y-5">
 
-    <!-- Edge Response Cache Control Card -->
-    <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
-        <div class="section-title" style="margin-bottom: 0;">
-          <span>⚡ High-Speed Edge Response Cache & Accelerator</span>
+        <!-- Symmetrical 4x2 KPI Telemetry Grid (8 Cards) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+
+          <!-- 1. Healthy Backends -->
+          <div class="fg-card rounded-lg p-4 border-t-2" style="border-top-color: var(--ok);">
+            <div class="flex items-center justify-between text-secondary mb-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider">Healthy Backends</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+            </div>
+            <div id="kpi-healthy" class="text-2xl font-bold font-mono tabular-nums text-primary">-- / --</div>
+            <div id="kpi-healthy-sub" class="text-[11px] text-secondary mt-1">Connecting to cluster...</div>
+          </div>
+
+          <!-- 2. Active Strategy -->
+          <div class="fg-card rounded-lg p-4 border-t-2" style="border-top-color: var(--accent);">
+            <div class="flex items-center justify-between text-secondary mb-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider">Active Strategy</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line></svg>
+            </div>
+            <div id="kpi-strategy" class="text-xl font-bold tracking-tight text-primary truncate">Round Robin</div>
+            <div class="text-[11px] text-secondary mt-1">Dynamic runtime switching</div>
+          </div>
+
+          <!-- 3. Edge Cache Hit Ratio -->
+          <div class="fg-card rounded-lg p-4 border-t-2" style="border-top-color: var(--border-strong);">
+            <div class="flex items-center justify-between text-secondary mb-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider">Edge Cache Hit Ratio</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </div>
+            <div id="kpi-cache-ratio" class="text-2xl font-bold font-mono tabular-nums text-primary">0.0%</div>
+            <div id="kpi-cache-sub" class="text-[11px] text-secondary font-mono tabular-nums mt-1">0 hits · 0 entries</div>
+          </div>
+
+          <!-- 4. Rate Limiter (Per-IP) -->
+          <div class="fg-card rounded-lg p-4 border-t-2" style="border-top-color: var(--ok);">
+            <div class="flex items-center justify-between text-secondary mb-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider">Rate Limiter (Per-IP)</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="kpi-rl-badge" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-semibold pill-ok">ACTIVE</span>
+            </div>
+            <div id="kpi-rl-sub" class="text-[11px] text-secondary mt-1.5">Token-bucket protection</div>
+          </div>
+
+          <!-- 5. Total Proxied Requests -->
+          <div class="fg-card rounded-lg p-4">
+            <div class="flex items-center justify-between text-secondary mb-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider">Total Proxied Requests</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            </div>
+            <div id="kpi-total-reqs" class="text-2xl font-bold font-mono tabular-nums text-primary">0</div>
+            <div id="kpi-throttled-sub" class="text-[11px] text-secondary font-mono tabular-nums mt-1">0 throttled / blocked</div>
+          </div>
+
+          <!-- 6. Average Latency -->
+          <div class="fg-card rounded-lg p-4">
+            <div class="flex items-center justify-between text-secondary mb-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider">Average Latency</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+            <div id="kpi-latency" class="text-2xl font-bold font-mono tabular-nums text-primary">0.0 ms</div>
+            <div class="text-[11px] text-secondary mt-1">Ingress round-trip speed</div>
+          </div>
+
+          <!-- 7. Circuit Breaker & Failovers -->
+          <div class="fg-card rounded-lg p-4">
+            <div class="flex items-center justify-between text-secondary mb-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider">Circuit Breaker &amp; Failovers</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg>
+            </div>
+            <div id="kpi-circuits" class="text-2xl font-bold font-mono tabular-nums" style="color: var(--ok);">0 OPEN</div>
+            <div id="kpi-failovers-sub" class="text-[11px] text-secondary font-mono tabular-nums mt-1">0 in-flight failovers</div>
+          </div>
+
+          <!-- 8. SingleFlight Coalescing -->
+          <div class="fg-card rounded-lg p-4">
+            <div class="flex items-center justify-between text-secondary mb-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider">SingleFlight Coalescing</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M6 21V9a9 9 0 0 0 9 9"></path></svg>
+            </div>
+            <div id="kpi-singleflight" class="text-2xl font-bold font-mono tabular-nums text-primary">0 Saved</div>
+            <div id="kpi-singleflight-sub" class="text-[11px] text-secondary font-mono tabular-nums mt-1">Thundering herd shield</div>
+          </div>
+
         </div>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-secondary" id="toggleCacheBtn" onclick="toggleEdgeCache()">
-            ⚡ Edge Cache: ON
-          </button>
-          <button class="btn btn-purple" onclick="purgeEdgeCache()">
-            🧹 Purge Edge Cache
-          </button>
+
+        <!-- 2-Column Split Workspace: Left 60% Traffic Stream, Right 40% Docked Simulator -->
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start">
+
+          <!-- Left (3/5 = 60%): Live Ingress Traffic Stream -->
+          <div class="xl:col-span-3 fg-card rounded-lg flex flex-col overflow-hidden">
+            <div class="px-4 py-3 border-b border-hairline flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xs font-bold text-primary">Live Ingress Traffic Stream</h2>
+                <p class="text-[11px] text-secondary">Real-time observability of proxied, cached, and throttled requests</p>
+              </div>
+              <button onclick="clearTrafficLogs()" class="btn-secondary px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer">Clear Logs</button>
+            </div>
+
+            <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 bg-subtle border-b border-hairline text-[10px] font-mono uppercase tracking-wider text-secondary z-10">
+                  <tr>
+                    <th class="py-2 px-3">Time</th>
+                    <th class="py-2 px-3">Client IP</th>
+                    <th class="py-2 px-3">Method</th>
+                    <th class="py-2 px-3">Path</th>
+                    <th class="py-2 px-3">Target Backend</th>
+                    <th class="py-2 px-3">Status</th>
+                    <th class="py-2 px-3">Cache</th>
+                    <th class="py-2 px-3 text-right">Latency</th>
+                  </tr>
+                </thead>
+                <tbody id="traffic-tbody-overview" class="divide-y border-hairline text-[11px] font-mono tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right (2/5 = 40%): Docked Live Proxy Simulator & Traffic Generator -->
+          <div class="xl:col-span-2 fg-card rounded-lg flex flex-col overflow-hidden">
+            <div class="px-4 py-3 border-b border-hairline flex items-center justify-between">
+              <div>
+                <h2 class="text-xs font-bold text-primary">Live Proxy Simulator &amp; Traffic Generator</h2>
+                <p class="text-[11px] text-secondary">Dispatch requests and inspect real-time proxy routing</p>
+              </div>
+              <button onclick="switchTab('console')" class="text-[11px] font-semibold cursor-pointer" style="color: var(--accent);">Expand</button>
+            </div>
+
+            <div class="p-4 space-y-3.5">
+              <!-- Path Input + Send 1 Request -->
+              <div class="flex gap-2">
+                <div class="relative flex-1">
+                  <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-semibold text-muted">GET</span>
+                  <input type="text" id="sim-path-overview" value="/hello" oninput="syncSimPath(this.value)" class="fg-input w-full rounded-md pl-10 pr-3 py-1.5 text-xs font-mono" aria-label="Simulator request path" />
+                </div>
+                <button onclick="runSendOne()" class="btn-accent px-3.5 py-1.5 rounded-md font-semibold text-xs shrink-0 cursor-pointer">Send 1 Request</button>
+              </div>
+
+              <!-- Scenario Action Buttons -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button onclick="runCacheDoubleGet()" class="btn-tint-ok px-2.5 py-1.5 rounded-md text-[11px] font-medium text-left cursor-pointer">Test Cache Accelerator (Double GET)</button>
+                <button onclick="runCircuitTrip()" class="btn-tint-warn px-2.5 py-1.5 rounded-md text-[11px] font-medium text-left cursor-pointer">Test Circuit Trip &amp; Failover</button>
+                <button onclick="runSingleFlight()" class="btn-tint-accent px-2.5 py-1.5 rounded-md text-[11px] font-medium text-left cursor-pointer">Test SingleFlight Stampede</button>
+                <button onclick="runSendTen()" class="btn-secondary px-2.5 py-1.5 rounded-md text-[11px] font-medium text-left cursor-pointer">Send 10 Requests</button>
+                <button onclick="runSpamRateLimit()" class="sm:col-span-2 btn-tint-err px-2.5 py-1.5 rounded-md text-[11px] font-semibold text-center cursor-pointer">Spam 25 (Test Rate Limiter)</button>
+              </div>
+
+              <!-- Warm-Charcoal Terminal Console -->
+              <div class="fg-terminal rounded-md overflow-hidden">
+                <div class="fg-terminal-header px-3 py-1.5 flex items-center justify-between text-[10px] font-mono">
+                  <span>fluxgate-proxy · stdout</span>
+                  <button onclick="clearConsoleLogs()" class="hover:underline cursor-pointer">clear</button>
+                </div>
+                <div id="console-output-overview" class="p-3 h-[215px] overflow-y-auto font-mono text-[11px] leading-relaxed space-y-1"></div>
+              </div>
+            </div>
+          </div>
+
         </div>
-      </div>
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-        Accelerates read requests by serving idempotent responses directly from low-latency memory (0-1ms), relieving upstream servers. Automatically invalidates cached entries upon state-mutating requests (POST, PUT, DELETE).
-      </p>
-      <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; background: #0f172a; padding: 14px; border-radius: 12px; border: 1px solid var(--card-border); margin-bottom: 14px;">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Default TTL (Seconds):</span>
-          <input type="number" id="cacheTtl" style="width: 80px;" class="input-box" value="30" min="1">
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 2: TRAFFIC POLICIES                                          -->
+      <!-- ================================================================= -->
+      <section id="view-policies" class="hidden space-y-5">
+
+        <!-- Load Balancing Strategy -->
+        <div class="fg-card rounded-lg p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-primary">Load Balancing Strategy</h2>
+              <p class="text-xs text-secondary mt-0.5">Select an algorithm to immediately update request routing across healthy upstream nodes.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded text-[11px] font-mono font-medium pill-accent">Runtime Hot-Swap</span>
+          </div>
+          <div id="lb-strategy-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Max Entries:</span>
-          <input type="number" id="cacheMaxEntries" style="width: 90px;" class="input-box" value="500" min="10">
+
+        <!-- Edge Cache & Rate Limiter (2-Column Grid) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+          <!-- High-Speed Edge Response Cache & Accelerator -->
+          <div class="fg-card rounded-lg p-5 flex flex-col justify-between space-y-5">
+            <div>
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <h2 class="text-sm font-bold text-primary">High-Speed Edge Response Cache &amp; Accelerator</h2>
+                  <p class="text-xs text-secondary mt-1">Serve idempotent GET responses from in-memory edge cache (&lt;2ms) with automatic TTL expiration.</p>
+                </div>
+                <button id="cache-toggle-pill" onclick="toggleCache()" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold shrink-0 cursor-pointer pill-ok">
+                  Edge Cache: ON
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3.5 mt-5">
+                <div>
+                  <label for="cache-ttl-input" class="block text-[11px] font-medium text-secondary mb-1.5">Default TTL (Seconds)</label>
+                  <input type="number" id="cache-ttl-input" value="30" min="1" max="3600" class="fg-input w-full rounded-md px-3 py-2 text-xs font-mono tabular-nums" />
+                </div>
+                <div>
+                  <label for="cache-max-input" class="block text-[11px] font-medium text-secondary mb-1.5">Max Entries</label>
+                  <input type="number" id="cache-max-input" value="500" min="10" max="100000" class="fg-input w-full rounded-md px-3 py-2 text-xs font-mono tabular-nums" />
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-2">
+              <button onclick="purgeEdgeCache()" class="btn-tint-err px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer">Purge Edge Cache</button>
+              <button onclick="updateCachePolicy()" class="btn-accent px-4 py-1.5 rounded-md font-semibold text-xs cursor-pointer">Update Cache Policy</button>
+            </div>
+          </div>
+
+          <!-- Traffic Guardian & Adaptive Rate Limiter -->
+          <div class="fg-card rounded-lg p-5 flex flex-col justify-between space-y-5">
+            <div>
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <h2 class="text-sm font-bold text-primary">Traffic Guardian &amp; Adaptive Rate Limiter</h2>
+                  <p class="text-xs text-secondary mt-1">Enforces per-IP token-bucket rate limits. Rejects burst spikes with HTTP 429 Too Many Requests.</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span id="rl-status-label" class="text-[11px] font-mono font-medium text-secondary">Protection</span>
+                  <button id="rl-toggle" data-checked="true" onclick="toggleRateLimiter()" class="fg-switch" role="switch" aria-checked="true" aria-label="Toggle Rate Limiter Protection">
+                    <span class="fg-switch-thumb"></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3.5 mt-5">
+                <div>
+                  <label for="rl-burst-input" class="block text-[11px] font-medium text-secondary mb-1.5">Burst Capacity</label>
+                  <input type="number" id="rl-burst-input" value="60" min="1" max="10000" class="fg-input w-full rounded-md px-3 py-2 text-xs font-mono tabular-nums" />
+                </div>
+                <div>
+                  <label for="rl-refill-input" class="block text-[11px] font-medium text-secondary mb-1.5">Refill Rate (tokens/min)</label>
+                  <input type="number" id="rl-refill-input" value="60" min="1" max="60000" class="fg-input w-full rounded-md px-3 py-2 text-xs font-mono tabular-nums" />
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-hairline flex items-center justify-between gap-2">
+              <span id="rl-tokens-remaining" class="text-[11px] font-mono text-secondary tabular-nums">Capacity: 60 · Refill: 60/min</span>
+              <button onclick="updateRateLimitPolicy()" class="btn-accent px-4 py-1.5 rounded-md font-semibold text-xs cursor-pointer">Update Policy</button>
+            </div>
+          </div>
+
         </div>
-        <button class="btn" onclick="applyCacheSettings()">💾 Update Cache Policy</button>
-        <span id="cacheMsg" style="font-size: 12px; color: #34d399; margin-left: auto;"></span>
-      </div>
 
-      <!-- Live Cached Routes Table -->
-      <div id="cachedRoutesContainer" style="display: none;">
-        <div style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px;">CURRENTLY CACHED ROUTES IN MEMORY:</div>
-        <div class="table-container" style="max-height: 180px;">
-          <table>
-            <thead>
-              <tr>
-                <th>Cache Key</th>
-                <th>Origin Backend</th>
-                <th>Age</th>
-                <th>Remaining TTL</th>
-                <th>Size</th>
-              </tr>
-            </thead>
-            <tbody id="cachedRoutesBody"></tbody>
-          </table>
+        <!-- Active Edge Cache Entries (shown when entries exist) -->
+        <div id="cached-entries-card" class="fg-card rounded-lg overflow-hidden hidden">
+          <div class="px-5 py-3.5 border-b border-hairline flex items-center justify-between">
+            <div>
+              <h2 class="text-xs font-bold text-primary">Active Edge Cache Entries</h2>
+              <p class="text-[11px] text-secondary">Live in-memory cached GET routes and remaining TTL</p>
+            </div>
+            <span id="cached-entries-count" class="px-2 py-0.5 rounded text-[11px] font-mono pill-neutral">0 entries</span>
+          </div>
+          <div class="overflow-x-auto max-h-[260px] overflow-y-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="sticky top-0 bg-subtle border-b border-hairline text-[10px] font-mono uppercase tracking-wider text-secondary">
+                <tr>
+                  <th class="py-2 px-4">Cache Key</th>
+                  <th class="py-2 px-4">Origin Backend</th>
+                  <th class="py-2 px-4">Age</th>
+                  <th class="py-2 px-4">Remaining TTL</th>
+                  <th class="py-2 px-4 text-right">Payload Size</th>
+                </tr>
+              </thead>
+              <tbody id="cached-entries-tbody" class="divide-y border-hairline text-xs font-mono tabular-nums"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- Rate Limiter Control Card -->
-    <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
-        <div class="section-title" style="margin-bottom: 0;">
-          <span>🛡️ Traffic Guardian & Adaptive Rate Limiter</span>
+      <!-- ================================================================= -->
+      <!-- VIEW 3: CLUSTER & CIRCUITS                                        -->
+      <!-- ================================================================= -->
+      <section id="view-cluster" class="hidden space-y-5">
+
+        <!-- Enterprise Dynamic Circuit Breaker & Automatic Failover -->
+        <div class="fg-card rounded-lg overflow-hidden">
+          <div class="p-5 border-b border-hairline flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-sm font-bold text-primary">Enterprise Dynamic Circuit Breaker &amp; Automatic Failover</h2>
+              <p class="text-xs text-secondary mt-0.5">Isolates degraded hosts (CLOSED &rarr; OPEN &rarr; HALF_OPEN) and reroutes in-flight traffic automatically.</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <button id="cb-toggle-pill" onclick="toggleCircuitBreakers()" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold cursor-pointer pill-ok">
+                Circuit Breakers: ON
+              </button>
+              <button onclick="resetAllCircuits()" class="btn-secondary px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer">Reset All Circuits</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-subtle border-b border-hairline text-[10px] font-mono uppercase tracking-wider text-secondary">
+                <tr>
+                  <th class="py-2.5 px-4">Backend Host</th>
+                  <th class="py-2.5 px-4">Circuit State</th>
+                  <th class="py-2.5 px-4">Failures / Threshold</th>
+                  <th class="py-2.5 px-4">Trips</th>
+                  <th class="py-2.5 px-4">Failovers Rerouted</th>
+                  <th class="py-2.5 px-4">Last Failure Cause</th>
+                  <th class="py-2.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="circuits-tbody" class="divide-y border-hairline text-xs font-mono tabular-nums"></tbody>
+            </table>
+          </div>
         </div>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-secondary" id="toggleRateLimitBtn" onclick="toggleRateLimiter()">
-            🛡️ Toggle Protection
-          </button>
+
+        <!-- Upstream Backend Cluster -->
+        <div class="fg-card rounded-lg overflow-hidden">
+          <div class="p-5 border-b border-hairline space-y-3">
+            <div>
+              <h2 class="text-sm font-bold text-primary">Upstream Backend Cluster</h2>
+              <p class="text-xs text-secondary mt-0.5">Register upstream origin servers and monitor node health, drain state, in-flight load, and circuit status.</p>
+            </div>
+            <form onsubmit="registerBackend(event)" class="flex flex-col sm:flex-row gap-2.5">
+              <input type="url" id="new-backend-url" required placeholder="https://httpbin.org/anything or http://localhost:8081" class="fg-input flex-1 rounded-md px-3.5 py-2 text-xs font-mono" aria-label="Upstream backend URL" />
+              <button type="submit" class="btn-accent px-4 py-2 rounded-md font-semibold text-xs shrink-0 cursor-pointer">Register &amp; Probe</button>
+            </form>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-subtle border-b border-hairline text-[10px] font-mono uppercase tracking-wider text-secondary">
+                <tr>
+                  <th class="py-2.5 px-4">Upstream Node</th>
+                  <th class="py-2.5 px-4">Health</th>
+                  <th class="py-2.5 px-4">Traffic (Total / Active)</th>
+                  <th class="py-2.5 px-4">Streak (OK / Fail)</th>
+                  <th class="py-2.5 px-4 text-right">Node Controls</th>
+                </tr>
+              </thead>
+              <tbody id="nodes-tbody" class="divide-y border-hairline text-xs font-mono tabular-nums"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-        Enforces token-bucket rate limits per client IP address. Rejects runaway scripts, scrapers, and DDoS bursts with standard <code>429 Too Many Requests</code>.
-      </p>
-      <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; background: #0f172a; padding: 14px; border-radius: 12px; border: 1px solid var(--card-border);">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Burst Capacity:</span>
-          <input type="number" id="rlCapacity" style="width: 80px;" class="input-box" value="60" min="1">
+
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 4: PROXY CONSOLE                                             -->
+      <!-- ================================================================= -->
+      <section id="view-console" class="hidden space-y-5">
+
+        <!-- Full-Width Proxy Simulator Controls + Enlarged Terminal -->
+        <div class="fg-card rounded-lg p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-primary">Live Proxy Simulator &amp; Traffic Generator</h2>
+              <p class="text-xs text-secondary mt-0.5">Execute targeted proxy stress tests and inspect verbose routing traces.</p>
+            </div>
+            <div class="flex gap-2 w-full sm:w-auto">
+              <div class="relative flex-1 sm:w-64">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-mono font-semibold text-muted">GET</span>
+                <input type="text" id="sim-path-console" value="/hello" oninput="syncSimPath(this.value)" class="fg-input w-full rounded-md pl-11 pr-3 py-1.5 text-xs font-mono" aria-label="Console simulator request path" />
+              </div>
+              <button onclick="runSendOne()" class="btn-accent px-4 py-1.5 rounded-md font-semibold text-xs shrink-0 cursor-pointer">Send 1 Request</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="runCacheDoubleGet()" class="btn-tint-ok px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer">Test Cache Accelerator (Double GET)</button>
+            <button onclick="runCircuitTrip()" class="btn-tint-warn px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer">Test Circuit Trip &amp; Failover</button>
+            <button onclick="runSingleFlight()" class="btn-tint-accent px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer">Test SingleFlight Stampede</button>
+            <button onclick="runSendTen()" class="btn-secondary px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer">Send 10 Requests</button>
+            <button onclick="runSpamRateLimit()" class="btn-tint-err px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer">Spam 25 (Test Rate Limiter)</button>
+          </div>
+
+          <div class="fg-terminal rounded-md overflow-hidden">
+            <div class="fg-terminal-header px-3.5 py-2 flex items-center justify-between text-[11px] font-mono">
+              <span>fluxgate-proxy-trace.log</span>
+              <button onclick="clearConsoleLogs()" class="hover:underline cursor-pointer">clear</button>
+            </div>
+            <div id="console-output-expanded" class="p-3.5 h-[260px] overflow-y-auto font-mono text-[11px] leading-relaxed space-y-1"></div>
+          </div>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Refill Rate (tokens/min):</span>
-          <input type="number" id="rlRefill" style="width: 80px;" class="input-box" value="60" min="1">
+
+        <!-- Full-Width Live Ingress Traffic Stream with Filter Pills -->
+        <div class="fg-card rounded-lg overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-bold text-primary mr-2">Live Ingress Traffic Stream</h2>
+              <button onclick="setStreamFilterPill('all')" data-filter-pill="all" class="filter-pill px-2.5 py-1 rounded text-[11px] font-mono font-medium cursor-pointer">All</button>
+              <button onclick="setStreamFilterPill('hit')" data-filter-pill="hit" class="filter-pill px-2.5 py-1 rounded text-[11px] font-mono font-medium cursor-pointer">Cache HIT</button>
+              <button onclick="setStreamFilterPill('coalesced')" data-filter-pill="coalesced" class="filter-pill px-2.5 py-1 rounded text-[11px] font-mono font-medium cursor-pointer">Coalesced</button>
+              <button onclick="setStreamFilterPill('429')" data-filter-pill="429" class="filter-pill px-2.5 py-1 rounded text-[11px] font-mono font-medium cursor-pointer">429 Throttled</button>
+            </div>
+            <button onclick="clearTrafficLogs()" class="btn-secondary px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer">Clear Logs</button>
+          </div>
+          <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="sticky top-0 bg-subtle border-b border-hairline text-[10px] font-mono uppercase tracking-wider text-secondary z-10">
+                <tr>
+                  <th class="py-2.5 px-3">Time</th>
+                  <th class="py-2.5 px-3">Client IP</th>
+                  <th class="py-2.5 px-3">Method</th>
+                  <th class="py-2.5 px-3">Path</th>
+                  <th class="py-2.5 px-3">Target Backend</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3">Cache</th>
+                  <th class="py-2.5 px-3 text-right">Latency</th>
+                </tr>
+              </thead>
+              <tbody id="traffic-tbody-console" class="divide-y border-hairline text-[11px] font-mono tabular-nums"></tbody>
+            </table>
+          </div>
         </div>
-        <button class="btn" onclick="applyRateLimitSettings()">💾 Update Policy</button>
-        <span id="rateLimitMsg" style="font-size: 12px; color: #34d399; margin-left: auto;"></span>
-      </div>
-    </div>
 
-    <!-- Enterprise Dynamic Circuit Breaker & Automatic Failover Card -->
-    <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
-        <div class="section-title" style="margin-bottom: 0;">
-          <span>⚡ Enterprise Dynamic Circuit Breaker & Automatic Failover</span>
-        </div>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-secondary" id="toggleCircuitBtn" onclick="toggleCircuitBreaker()">
-            ⚡ Circuit Breakers: ON
-          </button>
-          <button class="btn btn-purple" onclick="resetAllCircuits()">
-            🔄 Reset All Circuits
-          </button>
-        </div>
-      </div>
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-        Detects backend degradation and isolates failing upstream hosts (State: <code>CLOSED</code> &rarr; <code>OPEN</code> &rarr; <code>HALF_OPEN</code>). If a host trips or throws a 5xx/timeout error, FluxGate executes an <strong>in-flight transparent failover</strong> to an alternate healthy backend with zero client errors.
-      </p>
+      </section>
 
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Backend Host</th>
-              <th>Circuit State</th>
-              <th>Failures / Threshold</th>
-              <th>Trips</th>
-              <th>Failovers Rerouted</th>
-              <th>Last Failure Cause</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="circuitBreakersTableBody">
-            <tr>
-              <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 14px;">
-                Loading circuit breaker status...
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Active Backends Cluster -->
-    <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <div class="section-title" style="margin-bottom: 0;">
-          <span>🖥️ Upstream Backend Cluster</span>
-        </div>
-      </div>
-
-      <div class="backend-grid" id="backendList">
-        <!-- Rendered via JavaScript -->
-      </div>
-
-      <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--card-border);">
-        <h3 style="font-size: 14px; margin-bottom: 10px;">➕ Register Upstream Backend</h3>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <input type="text" id="newBackendUrl" class="input-box" placeholder="e.g. https://httpbin.org/anything or https://backend.onrender.com">
-          <button class="btn" onclick="addBackend()">Register & Probe</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Live Ingress Traffic Stream Table -->
-    <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
-        <div class="section-title" style="margin-bottom: 0;">
-          <span>📊 Live Ingress Traffic Stream (Real-Time Observability)</span>
-        </div>
-        <button class="btn btn-secondary" style="font-size: 11px; padding: 6px 12px;" onclick="resetMetricsLog()">
-          🧹 Clear Logs
-        </button>
-      </div>
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">
-        Real-time audit log of proxied, cached, and throttled requests passing through FluxGate:
-      </p>
-
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Client IP</th>
-              <th>Method</th>
-              <th>Path</th>
-              <th>Target Backend</th>
-              <th>Status</th>
-              <th>Cache</th>
-              <th>Latency</th>
-            </tr>
-          </thead>
-          <tbody id="trafficTableBody">
-            <tr>
-              <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 18px;">
-                No traffic recorded yet. Send a request below to stream live transactions!
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Interactive Live Tester -->
-    <div class="card">
-      <div class="section-title">
-        <span>🚀 Live Proxy Simulator & Traffic Generator</span>
-      </div>
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-        Send live requests directly through the reverse proxy to observe cache acceleration, dynamic routing, and rate limiting in real time:
-      </p>
-
-      <div class="tester-controls">
-        <input type="text" id="testPath" class="input-box" value="/hello" placeholder="/hello or /api/endpoint">
-        <button class="btn" onclick="sendTestRequest()">⚡ Send 1 Request</button>
-        <button class="btn btn-secondary" style="border-color: #10b981; color: #34d399;" onclick="testCacheAccelerator()">
-          ⚡ Test Cache Accelerator (Double GET)
-        </button>
-        <button class="btn btn-secondary" style="border-color: #f59e0b; color: #fbbf24; background: rgba(245, 158, 11, 0.15);" onclick="testCircuitFailover()">
-          💥 Test Circuit Trip & Failover
-        </button>
-        <button class="btn btn-secondary" style="border-color: #8b5cf6; color: #c084fc; background: rgba(139, 92, 246, 0.15);" onclick="testSingleFlightStampede()">
-          🚀 Test SingleFlight Stampede
-        </button>
-        <button class="btn btn-secondary" onclick="sendBatchRequests(10)">🚀 Send 10 Requests</button>
-        <button class="btn btn-secondary" style="background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.4);" onclick="sendSpamRequests(25)">
-          💥 Spam 25 (Test Rate Limiter)
-        </button>
-      </div>
-
-      <!-- Batch Distribution Visualizer -->
-      <div id="distributionContainer" style="display: none; margin-bottom: 16px;">
-        <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">LAST BATCH TRAFFIC DISTRIBUTION:</div>
-        <div class="distribution-bar" id="distBar"></div>
-        <div class="dist-legend" id="distLegend"></div>
-      </div>
-
-      <div class="terminal-box" id="testOutput">// Proxy console initialized. Click "Test Cache Accelerator" or "Send 1 Request" to test.</div>
-    </div>
-
-    <footer>
-      FluxGate Reverse Proxy & Load Balancer • Built with Java 21 & Spring Boot •
-      <a href="https://github.com/SohamSood/FLuxGate" target="_blank">View on GitHub</a>
-    </footer>
+    </main>
   </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none" aria-live="polite"></div>
 
   <script src="/config.js"></script>
   <script>
@@ -844,11 +872,40 @@
     })();
   </script>
   <script>
-    const COLORS = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
-    let currentBackends = [];
-    let currentStrategy = 'ROUND_ROBIN';
-    let rateLimiterEnabled = true;
-    let edgeCacheEnabled = true;
+    /**
+     * FluxGate Enterprise Dashboard — Live Backend Integration
+     */
+    const STRATEGIES = [
+      { id: 'ROUND_ROBIN', name: 'Round Robin', desc: 'Sequential distribution across all healthy upstream nodes.' },
+      { id: 'LEAST_CONNECTIONS', name: 'Least Connections', desc: 'Routes traffic to the node with the fewest active sessions.' },
+      { id: 'RANDOM', name: 'Random', desc: 'Uniformly selects an available backend at random.' },
+      { id: 'WEIGHTED_ROUND_ROBIN', name: 'Smooth Weighted', desc: 'Balances requests proportionally by configured node weight.' }
+    ];
+
+    const VIEW_META = {
+      overview: { title: 'Overview', subtitle: 'Real-time ingress telemetry & traffic control' },
+      policies: { title: 'Traffic Policies', subtitle: 'Load balancing, edge caching & adaptive rate limiting' },
+      cluster: { title: 'Cluster & Circuits', subtitle: 'Upstream backend pool & automatic circuit breaker failover' },
+      console: { title: 'Proxy Console', subtitle: 'Expanded request simulator & full-width observability stream' }
+    };
+
+    const appState = {
+      theme: localStorage.getItem('fluxgate_theme') || 'paper',
+      activeTab: 'overview',
+      simPath: '/hello',
+      streamFilterPill: 'all',
+      connected: false,
+      statusData: null,
+      metricsData: null,
+      consoleLogs: [
+        { time: getTimeStr(), level: 'INFO', msg: 'FluxGate Control Plane UI initialized. Connecting to backend...' }
+      ]
+    };
+
+    function getTimeStr() {
+      const now = new Date();
+      return now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+    }
 
     function escapeHtml(value) {
       if (value === null || value === undefined) return '';
@@ -860,14 +917,114 @@
         .replace(/'/g, '&#39;');
     }
 
+    function normalizeSimPath() {
+      let path = (appState.simPath || '/hello').trim();
+      if (!path.startsWith('/')) path = '/' + path;
+      return path;
+    }
+
+    /* ==================== THEME SWITCHER ==================== */
+    function setTheme(themeName) {
+      const valid = ['paper', 'graphite', 'sage'].includes(themeName) ? themeName : 'paper';
+      appState.theme = valid;
+      localStorage.setItem('fluxgate_theme', valid);
+      document.documentElement.setAttribute('data-theme', valid);
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        const active = btn.getAttribute('data-theme-btn') === valid;
+        btn.style.backgroundColor = active ? 'var(--bg-surface)' : 'transparent';
+        btn.style.color = active ? 'var(--text-primary)' : 'var(--text-secondary)';
+        btn.style.boxShadow = active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none';
+      });
+    }
+
+    /* ==================== NAVIGATION ==================== */
+    function switchTab(tabId) {
+      appState.activeTab = tabId;
+      ['overview', 'policies', 'cluster', 'console'].forEach(id => {
+        document.getElementById(`view-${id}`).classList.toggle('hidden', id !== tabId);
+      });
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.getAttribute('data-nav') === tabId;
+        btn.style.backgroundColor = active ? 'var(--bg-surface)' : 'transparent';
+        btn.style.color = active ? 'var(--accent)' : 'var(--text-secondary)';
+        btn.style.border = active ? '1px solid var(--border-hairline)' : '1px solid transparent';
+        btn.style.fontWeight = active ? '600' : '500';
+      });
+
+      document.getElementById('header-title').textContent = VIEW_META[tabId].title;
+      document.getElementById('header-subtitle').textContent = VIEW_META[tabId].subtitle;
+      toggleMobileSidebar(false);
+    }
+
+    function toggleMobileSidebar(open) {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('mobile-backdrop').classList.toggle('hidden', !open);
+    }
+
+    /* ==================== TOAST NOTIFICATIONS ==================== */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const pillClass = type === 'success' ? 'pill-ok' : type === 'warn' ? 'pill-warn' : type === 'error' ? 'pill-err' : 'pill-accent';
+      const toast = document.createElement('div');
+      toast.className = `toast-enter pointer-events-auto px-3.5 py-2 rounded-md shadow-md text-xs font-medium flex items-center gap-2 ${pillClass}`;
+      toast.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-current shrink-0"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => toast.remove(), 200);
+      }, 2800);
+    }
+
+    /* ==================== CONSOLE LOGGING ==================== */
+    function logConsole(level, msg) {
+      appState.consoleLogs.push({ time: getTimeStr(), level, msg });
+      if (appState.consoleLogs.length > 150) appState.consoleLogs.shift();
+      renderConsoles();
+    }
+
+    function renderConsoles() {
+      const html = appState.consoleLogs.map(entry => {
+        const lvlColor = entry.level === 'OK' ? '#4CA973'
+          : entry.level === 'WARN' ? '#E09132'
+          : entry.level === 'ERR' ? '#E05252'
+          : '#C4BFAF';
+        return `<div><span style="color: var(--term-muted);">[${escapeHtml(entry.time)}]</span> <span style="color: ${lvlColor}; font-weight: 600;">${escapeHtml(entry.level)}</span> <span style="white-space: pre-wrap;">${escapeHtml(entry.msg)}</span></div>`;
+      }).join('');
+
+      ['console-output-overview', 'console-output-expanded'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.innerHTML = html;
+          el.scrollTop = el.scrollHeight;
+        }
+      });
+    }
+
+    function clearConsoleLogs() {
+      appState.consoleLogs = [{ time: getTimeStr(), level: 'INFO', msg: 'Console cleared.' }];
+      renderConsoles();
+    }
+
+    /* ==================== BACKEND POLLING ==================== */
     async function fetchStatus() {
       try {
         const res = await fetch('/fluxgate/status');
-        if (!res.ok) throw new Error('Status failed');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        updateUI(data);
+        const firstConnect = !appState.connected;
+        appState.connected = true;
+        appState.statusData = data;
+        if (firstConnect) {
+          logConsole('OK', `Connected to FluxGate cluster (${data.healthyCount}/${data.totalCount} healthy nodes).`);
+        }
+        renderStatusUI(data);
       } catch (err) {
-        console.error('Fetch error:', err);
+        appState.connected = false;
+        const hPill = document.getElementById('header-health-pill');
+        document.getElementById('header-health-text').textContent = 'DISCONNECTED';
+        hPill.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium tabular-nums pill-err';
       }
     }
 
@@ -876,282 +1033,495 @@
         const res = await fetch('/fluxgate/metrics');
         if (!res.ok) return;
         const data = await res.json();
-        updateMetricsUI(data);
+        appState.metricsData = data;
+        renderMetricsUI(data);
       } catch (err) {
         console.error('Metrics error:', err);
       }
     }
 
-    function updateUI(data) {
-      currentBackends = data.backends || [];
-      currentStrategy = data.strategy || 'ROUND_ROBIN';
+    function refreshAll() {
+      fetchStatus();
+      fetchMetrics();
+    }
 
-      // Badge
-      const badge = document.getElementById('clusterBadge');
-      const badgeText = document.getElementById('clusterBadgeText');
-      if (data.healthyCount > 0) {
-        badge.className = 'badge badge-online';
-        badgeText.textContent = data.healthyCount + ' / ' + data.totalCount + ' HEALTHY';
+    /* ==================== UI RENDERERS ==================== */
+    function renderStatusUI(data) {
+      const healthyCount = data.healthyCount || 0;
+      const totalCount = data.totalCount || 0;
+      const strategy = data.strategy || 'ROUND_ROBIN';
+      const stratObj = STRATEGIES.find(s => s.id === strategy) || { id: strategy, name: strategy };
+
+      // Header health pill
+      const hPill = document.getElementById('header-health-pill');
+      const hText = document.getElementById('header-health-text');
+      if (healthyCount > 0) {
+        hText.textContent = `CONNECTED · ${healthyCount}/${totalCount} NODES`;
+        hPill.className = `hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium tabular-nums ${
+          healthyCount === totalCount ? 'pill-ok' : 'pill-warn'
+        }`;
       } else {
-        badge.className = 'badge badge-degraded';
-        badgeText.textContent = 'NO HEALTHY BACKENDS';
+        hText.textContent = `DEGRADED · 0/${totalCount} NODES`;
+        hPill.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium tabular-nums pill-err';
       }
 
-      // Stats
-      document.getElementById('healthyCount').textContent = data.healthyCount + ' / ' + data.totalCount;
-      document.getElementById('healthySub').textContent = data.healthyCount === data.totalCount ? 'Full cluster available' : 'Cluster partially degraded';
-      document.getElementById('activeStrategy').textContent = currentStrategy;
+      // 1. Healthy Backends
+      document.getElementById('kpi-healthy').textContent = `${healthyCount} / ${totalCount}`;
+      document.getElementById('kpi-healthy-sub').textContent =
+        healthyCount === 0 ? 'No healthy backends available' :
+        healthyCount === totalCount ? 'Full cluster available' : 'Cluster partially degraded';
 
-      // Cache status & telemetry
+      // 2. Active Strategy
+      document.getElementById('kpi-strategy').textContent = stratObj.name;
+      renderStrategyCards(strategy);
+
+      // 3. Edge Cache
       const c = data.cache || {};
-      edgeCacheEnabled = c.enabled !== false;
-      document.getElementById('cacheHitRatio').textContent = (c.hitRatioPercent || 0.0) + '%';
-      document.getElementById('cacheSub').textContent = `${c.hitCount || 0} hits • ${c.entriesCount || 0} in cache`;
+      const cacheEnabled = c.enabled !== false;
+      document.getElementById('kpi-cache-ratio').textContent = `${Number(c.hitRatioPercent || 0).toFixed(1)}%`;
+      document.getElementById('kpi-cache-sub').textContent = `${c.hitCount || 0} hits · ${c.entriesCount || 0} entries`;
 
-      const toggleCacheBtn = document.getElementById('toggleCacheBtn');
-      if (toggleCacheBtn) {
-        toggleCacheBtn.textContent = edgeCacheEnabled ? '⚡ Edge Cache: ON' : '⚠️ Edge Cache: OFF';
-        toggleCacheBtn.style.color = edgeCacheEnabled ? '#34d399' : '#f87171';
+      const cachePill = document.getElementById('cache-toggle-pill');
+      cachePill.textContent = `Edge Cache: ${cacheEnabled ? 'ON' : 'OFF'}`;
+      cachePill.className = `px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold shrink-0 cursor-pointer ${cacheEnabled ? 'pill-ok' : 'pill-warn'}`;
+
+      const ttlInput = document.getElementById('cache-ttl-input');
+      const maxInput = document.getElementById('cache-max-input');
+      if (document.activeElement !== ttlInput && c.defaultTtlSeconds !== undefined) {
+        ttlInput.value = c.defaultTtlSeconds;
+      }
+      if (document.activeElement !== maxInput && c.maxEntries !== undefined) {
+        maxInput.value = c.maxEntries;
       }
 
-      // Cached routes preview
-      const cachedEntries = c.cachedEntries || [];
-      const cacheContainer = document.getElementById('cachedRoutesContainer');
-      const cacheBody = document.getElementById('cachedRoutesBody');
-      if (cachedEntries.length > 0) {
-        cacheContainer.style.display = 'block';
-        cacheBody.innerHTML = cachedEntries.map(e => `
-          <tr>
-            <td style="color: #38bdf8;">${escapeHtml(e.key)}</td>
-            <td style="color: #a78bfa;">${escapeHtml(e.originBackend)}</td>
-            <td>${escapeHtml(e.ageSeconds)}s ago</td>
-            <td style="color: #34d399;">${escapeHtml(e.remainingTtlSeconds)}s</td>
-            <td>${escapeHtml(e.bytes)} B</td>
-          </tr>
-        `).join('');
-      } else {
-        cacheContainer.style.display = 'none';
-      }
+      renderCachedEntries(c.cachedEntries || []);
 
-      // Rate limit status
+      // 4. Rate Limiter
       const rl = data.rateLimiter || {};
-      rateLimiterEnabled = rl.enabled;
-      const rlBadge = document.getElementById('rateLimitBadge');
-      if (rl.enabled) {
-        rlBadge.textContent = 'ACTIVE (' + rl.capacity + '/min)';
-        rlBadge.style.color = '#38bdf8';
-      } else {
-        rlBadge.textContent = 'DISABLED';
-        rlBadge.style.color = '#f87171';
-      }
-      document.getElementById('blockedCountSub').textContent = (rl.blockedRequests || 0) + ' throttled / blocked';
+      const rlEnabled = rl.enabled !== false;
+      const rlBadge = document.getElementById('kpi-rl-badge');
+      rlBadge.textContent = rlEnabled ? `ACTIVE (${rl.capacity || 60}/min)` : 'PAUSED';
+      rlBadge.className = `inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-semibold ${rlEnabled ? 'pill-ok' : 'pill-warn'}`;
+      document.getElementById('kpi-rl-sub').textContent = rlEnabled ? 'Token-bucket protection' : 'Rate limiting disabled';
+      document.getElementById('kpi-throttled-sub').textContent = `${rl.blockedRequests || 0} throttled / blocked`;
 
-      const toggleBtn = document.getElementById('toggleRateLimitBtn');
-      if (toggleBtn) {
-        toggleBtn.textContent = rl.enabled ? '🛡️ Rate Limiter: ON' : '⚠️ Rate Limiter: OFF';
-        toggleBtn.style.color = rl.enabled ? '#38bdf8' : '#f87171';
-      }
+      const rlSwitch = document.getElementById('rl-toggle');
+      rlSwitch.setAttribute('data-checked', String(rlEnabled));
+      rlSwitch.setAttribute('aria-checked', String(rlEnabled));
 
-      // Circuit Breaker status & telemetry
+      const burstInput = document.getElementById('rl-burst-input');
+      const refillInput = document.getElementById('rl-refill-input');
+      if (document.activeElement !== burstInput && rl.capacity !== undefined) {
+        burstInput.value = rl.capacity;
+      }
+      if (document.activeElement !== refillInput && rl.refillRatePerMinute !== undefined) {
+        refillInput.value = rl.refillRatePerMinute;
+      }
+      document.getElementById('rl-tokens-remaining').textContent =
+        `Capacity: ${rl.capacity || 60} · Refill: ${rl.refillRatePerMinute || 60}/min`;
+
+      // 7. Circuit Breakers
       const cb = data.circuitBreakers || {};
       const openCount = cb.openCircuits || 0;
-      const failoverCount = cb.totalFailovers || 0;
-      const cbStat = document.getElementById('circuitBreakerStat');
-      if (cbStat) {
-        cbStat.textContent = openCount + ' OPEN';
-        cbStat.style.color = openCount > 0 ? '#f87171' : '#10b981';
-      }
-      const failoverSub = document.getElementById('failoverStatSub');
-      if (failoverSub) {
-        failoverSub.textContent = failoverCount + ' in-flight failovers';
-      }
+      const failovers = cb.totalFailovers || 0;
+      const cbEnabled = cb.enabled !== false;
 
-      const toggleCircuitBtn = document.getElementById('toggleCircuitBtn');
-      if (toggleCircuitBtn) {
-        const isCbEnabled = cb.enabled !== false;
-        toggleCircuitBtn.textContent = isCbEnabled ? '⚡ Circuit Breakers: ON' : '⚠️ Circuit Breakers: OFF';
-        toggleCircuitBtn.style.color = isCbEnabled ? '#34d399' : '#f87171';
-      }
+      const cbEl = document.getElementById('kpi-circuits');
+      cbEl.textContent = `${openCount} OPEN`;
+      cbEl.style.color = openCount > 0 ? 'var(--err)' : 'var(--ok)';
+      document.getElementById('kpi-failovers-sub').textContent = `${failovers} in-flight failovers`;
 
-      // SingleFlight Coalescing Telemetry
+      const cbPill = document.getElementById('cb-toggle-pill');
+      cbPill.textContent = `Circuit Breakers: ${cbEnabled ? 'ON' : 'OFF'}`;
+      cbPill.className = `px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold cursor-pointer ${cbEnabled ? 'pill-ok' : 'pill-warn'}`;
+
+      renderCircuitsTable(cb.backends || {});
+      renderNodesTable(data.backends || [], cb.backends || {});
+
+      // 8. SingleFlight Coalescing
       const coal = data.coalescing || {};
-      const coalesceStat = document.getElementById('coalesceStat');
-      if (coalesceStat) {
-        coalesceStat.textContent = (coal.upstreamCallsSaved || 0) + ' Saved';
-      }
-      const coalesceSub = document.getElementById('coalesceSub');
-      if (coalesceSub) {
-        coalesceSub.textContent = `${coal.totalCoalescedRequests || 0} coalesced • ${coal.efficiencyRatioPercent || 0}% ratio`;
-      }
+      document.getElementById('kpi-singleflight').textContent = `${coal.upstreamCallsSaved || 0} Saved`;
+      document.getElementById('kpi-singleflight-sub').textContent =
+        `${coal.totalCoalescedRequests || 0} coalesced · ${coal.efficiencyRatioPercent || 0}% ratio`;
+    }
 
-      // Render Circuit Breakers Table
-      const cbBackends = cb.backends || {};
-      const cbTableBody = document.getElementById('circuitBreakersTableBody');
-      if (cbTableBody) {
-        const keys = Object.keys(cbBackends);
-        if (keys.length > 0) {
-          cbTableBody.innerHTML = keys.map(k => {
-            const bcb = cbBackends[k];
-            const state = bcb.state || 'CLOSED';
-            let pillClass = 'circuit-pill-closed';
-            if (state === 'OPEN') pillClass = 'circuit-pill-open';
-            else if (state === 'HALF_OPEN') pillClass = 'circuit-pill-half';
-
-            return `
-              <tr>
-                <td style="color: #38bdf8; font-family: 'JetBrains Mono', monospace;">${escapeHtml(bcb.backendUrl)}</td>
-                <td><span class="${pillClass}"><span class="pulse-dot"></span> ${escapeHtml(state)}</span></td>
-                <td>${escapeHtml(bcb.consecutiveFailures)} / ${escapeHtml(bcb.failureThreshold)}</td>
-                <td>${escapeHtml(bcb.totalTrips || 0)}</td>
-                <td style="color: #818cf8; font-weight: 700;">${escapeHtml(bcb.totalFailovers || 0)}</td>
-                <td style="color: ${bcb.lastFailureReason && bcb.lastFailureReason !== 'None' ? '#f87171' : 'var(--text-muted)'}; font-size: 11px;">
-                  ${escapeHtml(bcb.lastFailureReason || 'None')}
-                </td>
-                <td>
-                  <div style="display: flex; gap: 6px;">
-                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 10px; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); color: #f87171;" onclick="tripBackendCircuit('${escapeHtml(bcb.backendUrl)}')">💥 Trip</button>
-                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 10px; border-color: rgba(16, 185, 129, 0.3); color: #34d399;" onclick="resetBackendCircuit('${escapeHtml(bcb.backendUrl)}')">🔄 Reset</button>
-                  </div>
-                </td>
-              </tr>
-            `;
-          }).join('');
-        }
-      }
-
-      // Strategy buttons
-      const buttons = document.querySelectorAll('.strategy-btn');
-      buttons.forEach(btn => {
-        const isMatch = btn.textContent.toUpperCase().includes(currentStrategy);
-        btn.className = isMatch ? 'strategy-btn active' : 'strategy-btn';
-      });
-
-      // Render backends
-      const grid = document.getElementById('backendList');
-      grid.innerHTML = currentBackends.map((b) => {
-        const isHealthy = b.healthy;
-        const bcb = (cb.backends || {})[b.url] || {};
-        const cbState = bcb.state || 'CLOSED';
-        let cbPill = `<span class="circuit-pill-closed" style="font-size:10px;"><span class="pulse-dot"></span> ${cbState}</span>`;
-        if (cbState === 'OPEN') {
-          cbPill = `<span class="circuit-pill-open" style="font-size:10px;"><span class="pulse-dot"></span> ${cbState} (FAILOVER ACTIVE)</span>`;
-        } else if (cbState === 'HALF_OPEN') {
-          cbPill = `<span class="circuit-pill-half" style="font-size:10px;"><span class="pulse-dot"></span> ${cbState} (TRIAL)</span>`;
-        }
-
-        const isDraining = b.draining === true;
-        let statusBadge = isHealthy
-          ? `<span class="badge badge-online"><span class="pulse-dot"></span> UP</span>`
-          : `<span class="badge badge-degraded"><span class="pulse-dot"></span> DOWN</span>`;
-        if (isDraining) {
-          statusBadge = `<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);"><span class="pulse-dot" style="background:#fbbf24;"></span> DRAINING</span>`;
-        }
-
+    function renderStrategyCards(activeStrategy) {
+      const grid = document.getElementById('lb-strategy-grid');
+      grid.innerHTML = STRATEGIES.map(s => {
+        const active = activeStrategy === s.id;
         return `
-          <div class="backend-card" id="card-${encodeURIComponent(b.url)}">
-            <div class="backend-header">
-              <div style="display:flex; align-items:center; gap:8px;">
-                ${statusBadge}
-                ${cbPill}
-              </div>
-              <button class="btn-danger" onclick="removeBackend('${escapeHtml(b.url)}')">Remove</button>
+          <button onclick="selectStrategy('${s.id}')" class="text-left p-3.5 rounded-md border transition-all cursor-pointer" style="background-color: ${active ? 'var(--accent-tint)' : 'var(--bg-canvas)'}; border-color: ${active ? 'var(--accent)' : 'var(--border-hairline)'};">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold" style="color: ${active ? 'var(--accent)' : 'var(--text-primary)'};">${escapeHtml(s.name)}</span>
+              <span class="w-3.5 h-3.5 rounded-full border flex items-center justify-center" style="border-color: ${active ? 'var(--accent)' : 'var(--border-strong)'};">
+                ${active ? '<span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--accent);"></span>' : ''}
+              </span>
             </div>
-            <div class="backend-url">${escapeHtml(b.url)}</div>
-            <div class="backend-metrics">
-              <div class="metric-item">
-                <span>TOTAL REQS</span>
-                <strong>${b.totalRequests || 0}</strong>
-              </div>
-              <div class="metric-item">
-                <span>IN-FLIGHT</span>
-                <strong>${b.activeRequests || 0}</strong>
-              </div>
-              <div class="metric-item">
-                <span>SUCCESSES</span>
-                <strong style="color: #34d399;">${b.consecutiveSuccesses || 0}</strong>
-              </div>
-              <div class="metric-item">
-                <span>FAILURES</span>
-                <strong style="color: ${b.consecutiveFailures > 0 ? '#f87171' : '#9ca3af'};">${b.consecutiveFailures || 0}</strong>
-              </div>
-            </div>
-            ${b.lastFailureReason ? `<div style="font-size: 11px; color: #f87171; word-break: break-all;">⚠️ ${b.lastFailureReason}</div>` : ''}
-            <div style="display: flex; gap: 6px; margin-top: 4px;">
-              <button class="btn btn-secondary" style="flex:1; padding: 4px 6px; font-size: 10px; border-color: rgba(245, 158, 11, 0.3); color: #fbbf24;" onclick="toggleDrain('${b.url}', ${isDraining})">${isDraining ? '🟢 Undrain' : '🟡 Drain'}</button>
-              <button class="btn btn-secondary" style="flex:1; padding: 4px 6px; font-size: 10px; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); color: #f87171;" onclick="tripBackendCircuit('${b.url}')">💥 Trip</button>
-              <button class="btn btn-secondary" style="flex:1; padding: 4px 6px; font-size: 10px; border-color: rgba(16, 185, 129, 0.3); color: #34d399;" onclick="resetBackendCircuit('${b.url}')">🔄 Reset</button>
-            </div>
-          </div>
+            <p class="text-[11px] text-secondary leading-snug">${escapeHtml(s.desc)}</p>
+          </button>
         `;
       }).join('');
     }
 
-    function updateMetricsUI(data) {
-      if (!data) return;
-      document.getElementById('totalRequests').textContent = data.totalRequests || 0;
-      document.getElementById('avgLatency').textContent = (data.averageLatencyMs || 0) + ' ms';
+    function renderCachedEntries(entries) {
+      const card = document.getElementById('cached-entries-card');
+      const tbody = document.getElementById('cached-entries-tbody');
+      const countEl = document.getElementById('cached-entries-count');
+      if (!entries || entries.length === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      countEl.textContent = `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`;
+      tbody.innerHTML = entries.map(e => `
+        <tr class="hover-subtle">
+          <td class="py-2 px-4 font-medium text-primary">${escapeHtml(e.key)}</td>
+          <td class="py-2 px-4 text-secondary">${escapeHtml(e.originBackend)}</td>
+          <td class="py-2 px-4 text-secondary">${escapeHtml(e.ageSeconds)}s ago</td>
+          <td class="py-2 px-4 font-semibold" style="color: var(--ok);">${escapeHtml(e.remainingTtlSeconds)}s</td>
+          <td class="py-2 px-4 text-right text-secondary">${escapeHtml(e.bytes)} B</td>
+        </tr>
+      `).join('');
+    }
 
-      const tbody = document.getElementById('trafficTableBody');
-      const reqs = data.recentRequests || [];
-      if (reqs.length === 0) return;
-
-      tbody.innerHTML = reqs.slice(0, 15).map(r => {
-        let statusClass = 'status-2xx';
-        if (r.statusCode === 429 || (r.statusCode >= 400 && r.statusCode < 500)) statusClass = 'status-4xx';
-        else if (r.statusCode >= 500) statusClass = 'status-5xx';
-
-        let cacheBadge = '<span class="cache-pill-miss">MISS</span>';
-        if (r.cacheStatus === 'HIT') {
-          cacheBadge = '<span class="cache-pill-hit"><span class="pulse-dot"></span> HIT (0ms)</span>';
-        } else if (r.cacheStatus === 'COALESCED') {
-          cacheBadge = '<span class="cache-pill-coalesced">⚡ COALESCED</span>';
-        } else if (r.cacheStatus === 'BYPASS') {
-          cacheBadge = '<span class="cache-pill-bypass">BYPASS</span>';
-        } else if (r.cacheStatus === 'THROTTLED') {
-          cacheBadge = '<span class="cache-pill-throttled">THROTTLED</span>';
-        }
-
+    function renderCircuitsTable(cbBackends) {
+      const tbody = document.getElementById('circuits-tbody');
+      const keys = Object.keys(cbBackends);
+      if (keys.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-muted font-sans text-xs">No circuit breakers registered.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = keys.map(k => {
+        const bcb = cbBackends[k];
+        const state = bcb.state || 'CLOSED';
+        const pill = state === 'OPEN' ? 'pill-err' : state === 'HALF_OPEN' ? 'pill-warn' : 'pill-ok';
+        const reason = bcb.lastFailureReason && bcb.lastFailureReason !== 'None' ? bcb.lastFailureReason : '—';
         return `
-          <tr>
-            <td style="color: var(--text-muted);">${escapeHtml(r.timestamp)}</td>
-            <td>${escapeHtml(r.clientIp)}</td>
-            <td class="method-pill">${escapeHtml(r.method)}</td>
-            <td style="color: #38bdf8;">${escapeHtml(r.path)}</td>
-            <td style="color: #a78bfa;">${escapeHtml(r.targetBackend)}</td>
-            <td><span class="status-pill ${statusClass}">${escapeHtml(r.statusCode)}</span></td>
-            <td>${cacheBadge}</td>
-            <td>${escapeHtml(r.latencyMs)} ms</td>
+          <tr class="hover-subtle">
+            <td class="py-3 px-4 font-medium text-primary">${escapeHtml(bcb.backendUrl)}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${pill}">${escapeHtml(state)}</span></td>
+            <td class="py-3 px-4 text-secondary">${escapeHtml(bcb.consecutiveFailures)} / ${escapeHtml(bcb.failureThreshold)}</td>
+            <td class="py-3 px-4 text-primary">${escapeHtml(bcb.totalTrips || 0)}</td>
+            <td class="py-3 px-4 font-semibold" style="color: var(--accent);">${escapeHtml(bcb.totalFailovers || 0)}</td>
+            <td class="py-3 px-4 text-secondary max-w-[220px] truncate" title="${escapeHtml(reason)}">${escapeHtml(reason)}</td>
+            <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+              <button data-url="${escapeHtml(bcb.backendUrl)}" onclick="tripBackendCircuit(this.dataset.url)" class="btn-tint-err px-2 py-1 rounded text-[10px] font-semibold cursor-pointer">Trip</button>
+              <button data-url="${escapeHtml(bcb.backendUrl)}" onclick="resetBackendCircuit(this.dataset.url)" class="btn-tint-ok px-2 py-1 rounded text-[10px] font-semibold cursor-pointer">Reset</button>
+            </td>
           </tr>
         `;
       }).join('');
     }
 
-    async function toggleEdgeCache() {
-      try {
-        const nextState = !edgeCacheEnabled;
-        const res = await fetch('/fluxgate/cache?enabled=' + nextState, { method: 'POST' });
-        if (res.ok) {
-          fetchStatus();
+    function renderNodesTable(backends, cbBackends) {
+      const tbody = document.getElementById('nodes-tbody');
+      if (!backends || backends.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-muted font-sans text-xs">No upstream backends registered.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = backends.map(b => {
+        const isDraining = b.draining === true;
+        const isHealthy = b.healthy === true;
+        const bcb = cbBackends[b.url] || {};
+        const cbState = bcb.state || 'CLOSED';
+
+        let healthPill = isHealthy
+          ? '<span class="px-2 py-0.5 rounded text-[10px] font-semibold pill-ok">UP</span>'
+          : '<span class="px-2 py-0.5 rounded text-[10px] font-semibold pill-err">DOWN</span>';
+        if (isDraining) {
+          healthPill = '<span class="px-2 py-0.5 rounded text-[10px] font-semibold pill-warn">DRAINING</span>';
         }
-      } catch (e) {
-        alert('Cache toggle error: ' + e.message);
+        const cbBadge = cbState !== 'CLOSED'
+          ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold ${cbState === 'OPEN' ? 'pill-err' : 'pill-warn'}">${escapeHtml(cbState)}</span>`
+          : '';
+
+        return `
+          <tr class="hover-subtle">
+            <td class="py-3 px-4 font-medium text-primary">
+              <div>${escapeHtml(b.url)}</div>
+              ${b.lastFailureReason ? `<div class="text-[10px] mt-0.5" style="color: var(--err);">${escapeHtml(b.lastFailureReason)}</div>` : ''}
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">${healthPill}${cbBadge}</td>
+            <td class="py-3 px-4 text-secondary">${escapeHtml(b.totalRequests || 0)} total · ${escapeHtml(b.activeRequests || 0)} active</td>
+            <td class="py-3 px-4 text-secondary">
+              <span style="color: var(--ok);">${escapeHtml(b.consecutiveSuccesses || 0)} ok</span> /
+              <span style="color: ${(b.consecutiveFailures || 0) > 0 ? 'var(--err)' : 'var(--text-secondary)'};">${escapeHtml(b.consecutiveFailures || 0)} fail</span>
+            </td>
+            <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+              <button data-url="${escapeHtml(b.url)}" data-draining="${isDraining}" onclick="toggleDrain(this.dataset.url, this.dataset.draining === 'true')" class="btn-tint-warn px-2 py-1 rounded text-[10px] font-medium cursor-pointer">${isDraining ? 'Undrain' : 'Drain'}</button>
+              <button data-url="${escapeHtml(b.url)}" onclick="tripBackendCircuit(this.dataset.url)" class="btn-tint-err px-2 py-1 rounded text-[10px] font-medium cursor-pointer">Trip</button>
+              <button data-url="${escapeHtml(b.url)}" onclick="resetBackendCircuit(this.dataset.url)" class="btn-tint-ok px-2 py-1 rounded text-[10px] font-medium cursor-pointer">Reset</button>
+              <button data-url="${escapeHtml(b.url)}" onclick="removeBackend(this.dataset.url)" class="btn-secondary px-2 py-1 rounded text-[10px] font-medium cursor-pointer">Remove</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderMetricsUI(data) {
+      if (!data) return;
+      document.getElementById('kpi-total-reqs').textContent = (data.totalRequests || 0).toLocaleString();
+      document.getElementById('kpi-latency').textContent = `${Number(data.averageLatencyMs || 0).toFixed(1)} ms`;
+      renderTrafficTables(data.recentRequests || []);
+    }
+
+    function renderFilterPills() {
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        const active = btn.getAttribute('data-filter-pill') === appState.streamFilterPill;
+        btn.className = `filter-pill px-2.5 py-1 rounded text-[11px] font-mono font-medium cursor-pointer ${active ? 'pill-accent' : 'pill-neutral'}`;
+      });
+    }
+
+    function buildTrafficRows(logs) {
+      if (!logs || logs.length === 0) {
+        return `<tr><td colspan="8" class="py-10 text-center text-muted font-sans text-xs">No traffic recorded yet. Use the Live Proxy Simulator to dispatch requests.</td></tr>`;
+      }
+      return logs.slice(0, 25).map(r => {
+        const status = Number(r.statusCode || 0);
+        const statusClass = status >= 200 && status < 300 ? 'pill-ok' : status === 429 || status >= 500 ? 'pill-err' : 'pill-warn';
+        const cache = r.cacheStatus || 'MISS';
+        const cacheStyle = cache === 'HIT' ? 'color: var(--ok);'
+          : cache === 'COALESCED' ? 'color: var(--accent);'
+          : cache === 'THROTTLED' ? 'color: var(--err);'
+          : cache === 'BYPASS' ? 'color: var(--warn);'
+          : 'color: var(--text-secondary);';
+
+        return `
+          <tr class="hover-subtle">
+            <td class="py-2 px-3 text-secondary whitespace-nowrap">${escapeHtml(r.timestamp)}</td>
+            <td class="py-2 px-3 text-primary whitespace-nowrap">${escapeHtml(r.clientIp)}</td>
+            <td class="py-2 px-3 font-semibold" style="color: var(--accent);">${escapeHtml(r.method)}</td>
+            <td class="py-2 px-3 text-primary max-w-[140px] truncate" title="${escapeHtml(r.path)}">${escapeHtml(r.path)}</td>
+            <td class="py-2 px-3 text-secondary max-w-[180px] truncate" title="${escapeHtml(r.targetBackend)}">${escapeHtml(r.targetBackend)}</td>
+            <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${statusClass}">${escapeHtml(status)}</span></td>
+            <td class="py-2 px-3 font-semibold" style="${cacheStyle}">${escapeHtml(cache)}</td>
+            <td class="py-2 px-3 text-right text-primary whitespace-nowrap">${escapeHtml(r.latencyMs)} ms</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderTrafficTables(reqs) {
+      document.getElementById('traffic-tbody-overview').innerHTML = buildTrafficRows(reqs);
+      const filtered = (reqs || []).filter(r => {
+        if (appState.streamFilterPill === 'hit') return r.cacheStatus === 'HIT';
+        if (appState.streamFilterPill === 'coalesced') return r.cacheStatus === 'COALESCED';
+        if (appState.streamFilterPill === '429') return Number(r.statusCode) === 429;
+        return true;
+      });
+      document.getElementById('traffic-tbody-console').innerHTML = buildTrafficRows(filtered);
+    }
+
+    function setStreamFilterPill(pill) {
+      appState.streamFilterPill = pill;
+      renderFilterPills();
+      renderTrafficTables((appState.metricsData && appState.metricsData.recentRequests) || []);
+    }
+
+    /* ==================== SIMULATOR SCENARIOS (LIVE BACKEND) ==================== */
+    function syncSimPath(val) {
+      appState.simPath = val || '/hello';
+      document.getElementById('sim-path-overview').value = appState.simPath;
+      document.getElementById('sim-path-console').value = appState.simPath;
+    }
+
+    async function runSendOne() {
+      const path = normalizeSimPath();
+      logConsole('INFO', `GET ${path} ...`);
+      const t0 = performance.now();
+      try {
+        const res = await fetch(path, { headers: { 'Accept': 'application/json' } });
+        const lat = Math.round(performance.now() - t0);
+        const upstream = res.headers.get('X-Upstream-Backend') || 'Unknown';
+        const cache = res.headers.get('X-Cache') || 'NONE';
+        const proxyLat = res.headers.get('X-Proxy-Latency') || `${lat}ms`;
+        const rlRem = res.headers.get('X-RateLimit-Remaining');
+
+        logConsole(res.ok ? 'OK' : 'ERR',
+          `HTTP ${res.status} | Cache: ${cache} | Upstream: ${upstream} | RTT: ${lat}ms (Proxy: ${proxyLat}) | RL Rem: ${rlRem || 'N/A'}`);
+      } catch (err) {
+        logConsole('ERR', `Request failed: ${err.message}`);
+      }
+      refreshAll();
+    }
+
+    async function runCacheDoubleGet() {
+      const path = normalizeSimPath();
+      logConsole('INFO', `[CACHE BENCHMARK] Step 1: Initial GET ${path} (Warmup)...`);
+      try {
+        const t1 = performance.now();
+        const r1 = await fetch(path, { headers: { 'Accept': 'application/json' } });
+        const lat1 = Math.round(performance.now() - t1);
+        const c1 = r1.headers.get('X-Cache') || 'MISS';
+        const b1 = r1.headers.get('X-Upstream-Backend') || 'Upstream';
+        logConsole('INFO', `Step 1 -> HTTP ${r1.status} | Cache: ${c1} | Origin: ${b1} | ${lat1}ms`);
+
+        const t2 = performance.now();
+        const r2 = await fetch(path, { headers: { 'Accept': 'application/json' } });
+        const lat2 = Math.round(performance.now() - t2);
+        const c2 = r2.headers.get('X-Cache') || 'HIT';
+        const pLat2 = r2.headers.get('X-Proxy-Latency') || '0ms';
+        logConsole('OK', `Step 2 -> HTTP ${r2.status} | Cache: ${c2} | RTT: ${lat2}ms (Proxy: ${pLat2})`);
+        showToast(`Cache Accelerator: ${c1} -> ${c2} (${pLat2})`, 'success');
+      } catch (err) {
+        logConsole('ERR', `Cache test failed: ${err.message}`);
+        showToast('Cache test failed', 'error');
+      }
+      refreshAll();
+    }
+
+    async function runCircuitTrip() {
+      const backends = (appState.statusData && appState.statusData.backends) || [];
+      if (backends.length < 2) {
+        logConsole('WARN', 'Failover drill requires at least 2 registered backends.');
+        showToast('Register at least 2 backends for failover drill', 'warn');
+        return;
+      }
+      const primary = backends[0].url;
+      logConsole('WARN', `[FAILOVER DRILL] Tripping circuit for ${primary}...`);
+      try {
+        await fetch('/fluxgate/circuit-breakers/trip', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: primary, reason: 'Chaos Drill Simulation' })
+        });
+        logConsole('WARN', `Circuit OPEN for ${primary}. Dispatching GET /hello (no-cache)...`);
+
+        const t0 = performance.now();
+        const res = await fetch('/hello', {
+          headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
+        });
+        const lat = Math.round(performance.now() - t0);
+        const upstream = res.headers.get('X-Upstream-Backend') || 'Unknown';
+        const cbHeader = res.headers.get('X-Circuit-Breaker') || 'N/A';
+        const failovers = res.headers.get('X-Failover-Attempts') || '0';
+        logConsole(res.ok ? 'OK' : 'ERR',
+          `Rerouted -> HTTP ${res.status} via ${upstream} | CB: ${cbHeader} | Failovers: ${failovers} (${lat}ms)`);
+        showToast(`Circuit tripped & rerouted via ${upstream}`, 'warn');
+      } catch (err) {
+        logConsole('ERR', `Failover drill error: ${err.message}`);
+      }
+      refreshAll();
+    }
+
+    async function runSingleFlight() {
+      const stampedePath = '/hello?stampede=' + Date.now();
+      logConsole('INFO', `[SINGLEFLIGHT DRILL] Firing 6 concurrent requests to ${stampedePath}...`);
+      const t0 = performance.now();
+      try {
+        const requests = Array.from({ length: 6 }, (_, i) =>
+          fetch(stampedePath, { headers: { 'Cache-Control': 'no-cache' } }).then(res => ({
+            index: i + 1,
+            status: res.status,
+            coalesced: res.headers.get('X-Coalesced') === 'true',
+            waiters: res.headers.get('X-Coalesced-Waiters') || '0',
+            lat: Math.round(performance.now() - t0)
+          }))
+        );
+        const results = await Promise.all(requests);
+        const coalescedCount = results.filter(r => r.coalesced).length;
+        results.forEach(r => {
+          const tag = r.coalesced ? 'COALESCED (Hitchhiker)' : 'INITIATOR (Primary)';
+          logConsole(r.coalesced ? 'OK' : 'INFO', `Req #${r.index}: HTTP ${r.status} | ${tag} | Waiters: ${r.waiters} | ${r.lat}ms`);
+        });
+        showToast(`SingleFlight coalesced ${coalescedCount} of 6 concurrent requests`, 'info');
+      } catch (err) {
+        logConsole('ERR', `SingleFlight drill error: ${err.message}`);
+      }
+      refreshAll();
+    }
+
+    async function runSendTen() {
+      const path = normalizeSimPath();
+      const strategy = (appState.statusData && appState.statusData.strategy) || 'ROUND_ROBIN';
+      logConsole('INFO', `[BATCH] Dispatching 10 requests to ${path} (${strategy})...`);
+      const hits = {};
+      for (let i = 1; i <= 10; i++) {
+        try {
+          const res = await fetch(path, { headers: { 'Accept': 'application/json' } });
+          const upstream = res.headers.get('X-Upstream-Backend') || 'Unknown';
+          const cache = res.headers.get('X-Cache') || 'NONE';
+          hits[upstream] = (hits[upstream] || 0) + 1;
+          logConsole(res.ok ? 'OK' : 'ERR', `#${String(i).padStart(2, '0')}: HTTP ${res.status} [${cache}] -> ${upstream}`);
+        } catch (err) {
+          logConsole('ERR', `#${String(i).padStart(2, '0')}: FAILED -> ${err.message}`);
+        }
+      }
+      const summary = Object.entries(hits).map(([u, c]) => `${u}: ${c}`).join(', ');
+      logConsole('INFO', `Batch distribution: ${summary}`);
+      showToast('Dispatched 10 requests', 'info');
+      refreshAll();
+    }
+
+    async function runSpamRateLimit() {
+      const path = normalizeSimPath();
+      logConsole('INFO', `[BURST TEST] Firing 25 rapid concurrent requests to ${path}...`);
+      let throttled = 0;
+      let okCount = 0;
+      try {
+        await Promise.all(
+          Array.from({ length: 25 }, async () => {
+            const res = await fetch(path, { headers: { 'Accept': 'application/json' } });
+            if (res.status === 429) throttled++;
+            else if (res.ok) okCount++;
+          })
+        );
+        if (throttled > 0) {
+          logConsole('ERR', `Traffic Guardian blocked ${throttled}/25 burst requests with HTTP 429 (${okCount} passed).`);
+          showToast(`Rate Limiter blocked ${throttled} requests (429)`, 'error');
+        } else {
+          logConsole('WARN', `All 25 burst requests passed (${okCount} OK). Increase burst or lower capacity to trigger 429.`);
+          showToast('25 requests passed (under capacity)', 'warn');
+        }
+      } catch (err) {
+        logConsole('ERR', `Burst test failed: ${err.message}`);
+      }
+      refreshAll();
+    }
+
+    /* ==================== POLICY & CLUSTER ACTIONS ==================== */
+    async function selectStrategy(name) {
+      try {
+        const res = await fetch('/fluxgate/strategy?name=' + encodeURIComponent(name), { method: 'POST' });
+        if (res.ok) {
+          const strat = STRATEGIES.find(s => s.id === name);
+          logConsole('INFO', `Load balancing strategy switched to ${strat ? strat.name : name}.`);
+          showToast(`Active strategy: ${strat ? strat.name : name}`, 'info');
+          fetchStatus();
+        } else {
+          showToast('Failed to switch strategy', 'error');
+        }
+      } catch (err) {
+        showToast('Strategy error: ' + err.message, 'error');
       }
     }
 
-    async function applyCacheSettings() {
-      const ttl = document.getElementById('cacheTtl').value;
-      const max = document.getElementById('cacheMaxEntries').value;
-      const msg = document.getElementById('cacheMsg');
-
+    async function toggleCache() {
+      const currentlyEnabled = appState.statusData && appState.statusData.cache ? appState.statusData.cache.enabled !== false : true;
+      const nextState = !currentlyEnabled;
       try {
-        const res = await fetch(`/fluxgate/cache?defaultTtlSeconds=${ttl}&maxEntries=${max}`, { method: 'POST' });
+        const res = await fetch('/fluxgate/cache?enabled=' + nextState, { method: 'POST' });
         if (res.ok) {
-          msg.textContent = '✓ Cache policy saved!';
-          setTimeout(() => msg.textContent = '', 3000);
+          showToast(`Edge Cache ${nextState ? 'enabled' : 'disabled'}`, 'info');
           fetchStatus();
         }
-      } catch (e) {
-        alert('Failed to update cache settings: ' + e.message);
+      } catch (err) {
+        showToast('Cache toggle error: ' + err.message, 'error');
+      }
+    }
+
+    async function updateCachePolicy() {
+      const ttl = document.getElementById('cache-ttl-input').value;
+      const max = document.getElementById('cache-max-input').value;
+      try {
+        const res = await fetch(`/fluxgate/cache?defaultTtlSeconds=${encodeURIComponent(ttl)}&maxEntries=${encodeURIComponent(max)}`, { method: 'POST' });
+        if (res.ok) {
+          logConsole('INFO', `Cache policy updated: TTL=${ttl}s, MaxEntries=${max}.`);
+          showToast('Edge Cache policy updated', 'success');
+          fetchStatus();
+        }
+      } catch (err) {
+        showToast('Failed to update cache policy: ' + err.message, 'error');
       }
     }
 
@@ -1160,343 +1530,54 @@
         const res = await fetch('/fluxgate/cache', { method: 'DELETE' });
         if (res.ok) {
           const data = await res.json();
-          alert(`⚡ Edge Cache Purged! (${data.purgedEntries || 0} entries removed)`);
-          fetchStatus();
-          fetchMetrics();
+          const n = data.purgedEntries || 0;
+          logConsole('WARN', `Purged ${n} entries from Edge Response Cache.`);
+          showToast(`Purged ${n} cached entries`, 'warn');
+          refreshAll();
         }
-      } catch (e) {
-        alert('Purge error: ' + e.message);
+      } catch (err) {
+        showToast('Purge error: ' + err.message, 'error');
       }
     }
 
     async function toggleRateLimiter() {
+      const currentlyEnabled = appState.statusData && appState.statusData.rateLimiter ? appState.statusData.rateLimiter.enabled !== false : true;
+      const nextState = !currentlyEnabled;
       try {
-        const nextState = !rateLimiterEnabled;
         const res = await fetch('/fluxgate/rate-limit?enabled=' + nextState, { method: 'POST' });
         if (res.ok) {
+          showToast(`Rate Limiter ${nextState ? 'ACTIVE' : 'PAUSED'}`, 'info');
           fetchStatus();
         }
-      } catch (e) {
-        alert('Toggle error: ' + e.message);
+      } catch (err) {
+        showToast('Rate limiter toggle error: ' + err.message, 'error');
       }
     }
 
-    async function applyRateLimitSettings() {
-      const cap = document.getElementById('rlCapacity').value;
-      const ref = document.getElementById('rlRefill').value;
-      const msg = document.getElementById('rateLimitMsg');
-
+    async function updateRateLimitPolicy() {
+      const cap = document.getElementById('rl-burst-input').value;
+      const ref = document.getElementById('rl-refill-input').value;
       try {
-        const res = await fetch(`/fluxgate/rate-limit?capacity=${cap}&refillRatePerMinute=${ref}`, { method: 'POST' });
+        const res = await fetch(`/fluxgate/rate-limit?capacity=${encodeURIComponent(cap)}&refillRatePerMinute=${encodeURIComponent(ref)}`, { method: 'POST' });
         if (res.ok) {
-          msg.textContent = '✓ Updated!';
-          setTimeout(() => msg.textContent = '', 3000);
-          fetchStatus();
-        }
-      } catch (e) {
-        alert('Failed to update rate limit: ' + e.message);
-      }
-    }
-
-    async function resetMetricsLog() {
-      try {
-        await fetch('/fluxgate/metrics', { method: 'DELETE' });
-        fetchMetrics();
-        fetchStatus();
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    async function setStrategy(name) {
-      try {
-        const res = await fetch('/fluxgate/strategy?name=' + name, { method: 'POST' });
-        if (res.ok) {
+          logConsole('INFO', `Rate Limiter updated: Capacity=${cap}, Refill=${ref}/min.`);
+          showToast('Rate Limiter policy updated', 'success');
           fetchStatus();
         }
       } catch (err) {
-        alert('Failed to set strategy: ' + err.message);
+        showToast('Failed to update rate limit: ' + err.message, 'error');
       }
     }
 
-    async function triggerHealthCheck() {
-      try {
-        await fetch('/fluxgate/health-check', { method: 'POST' });
-        fetchStatus();
-      } catch (err) {
-        console.error(err);
-      }
-    }
-
-    async function addBackend() {
-      const input = document.getElementById('newBackendUrl');
-      const url = input.value.trim();
-      if (!url) return;
-
-      try {
-        const res = await fetch('/fluxgate/backends', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: url })
-        });
-        if (res.ok) {
-          input.value = '';
-          fetchStatus();
-        } else {
-          const err = await res.json();
-          alert('Error adding backend: ' + (err.error || 'Unknown error'));
-        }
-      } catch (e) {
-        alert('Network error: ' + e.message);
-      }
-    }
-
-    async function removeBackend(url) {
-      if (!confirm('Remove backend ' + url + '?')) return;
-      try {
-        const res = await fetch('/fluxgate/backends?url=' + encodeURIComponent(url), { method: 'DELETE' });
-        if (res.ok) {
-          fetchStatus();
-        }
-      } catch (e) {
-        alert('Error: ' + e.message);
-      }
-    }
-
-    async function sendTestRequest() {
-      const pathInput = document.getElementById('testPath');
-      let path = pathInput.value.trim();
-      if (!path.startsWith('/')) path = '/' + path;
-
-      const consoleBox = document.getElementById('testOutput');
-      consoleBox.textContent = `[SENDING] GET ${path}...\\n`;
-
-      const startTime = performance.now();
-      try {
-        const res = await fetch(path, { headers: { 'Accept': 'application/json' } });
-        const latency = Math.round(performance.now() - startTime);
-
-        const upstream = res.headers.get('X-Upstream-Backend') || 'Unknown';
-        const proxyBy = res.headers.get('X-Proxy-By') || 'FluxGate';
-        const proxyLatency = res.headers.get('X-Proxy-Latency') || (latency + 'ms');
-        const cacheHeader = res.headers.get('X-Cache') || 'NONE';
-        const rateLimitRemaining = res.headers.get('X-RateLimit-Remaining');
-
-        let textBody = await res.text();
-        try {
-          const parsed = JSON.parse(textBody);
-          textBody = JSON.stringify(parsed, null, 2);
-        } catch (_) {}
-
-        consoleBox.textContent =
-          `HTTP/1.1 ${res.status} ${res.statusText}\\n` +
-          `X-Proxy-By: ${proxyBy}\\n` +
-          `X-Cache: ${cacheHeader}\\n` +
-          `X-Upstream-Backend: ${upstream}\\n` +
-          `X-RateLimit-Remaining: ${rateLimitRemaining || 'N/A'}\\n` +
-          `Round-Trip Latency: ${latency}ms (Proxy Latency: ${proxyLatency})\\n\\n` +
-          textBody;
-
-        if (upstream && !upstream.includes('Edge Cache')) {
-          const card = document.getElementById('card-' + encodeURIComponent(upstream));
-          if (card) {
-            card.classList.add('flash');
-            setTimeout(() => card.classList.remove('flash'), 800);
-          }
-        }
-
-        fetchStatus();
-        fetchMetrics();
-      } catch (err) {
-        consoleBox.textContent += `[ERROR] ${err.message}`;
-      }
-    }
-
-    async function testCacheAccelerator() {
-      const pathInput = document.getElementById('testPath');
-      let path = pathInput.value.trim();
-      if (!path.startsWith('/')) path = '/' + path;
-
-      const consoleBox = document.getElementById('testOutput');
-      consoleBox.textContent = `[CACHE ACCELERATOR BENCHMARK] Demonstrating edge sub-millisecond cache hit...\\n\\n`;
-
-      // 1st request (Warmup / Cache MISS)
-      consoleBox.textContent += `==> Step 1: Request 1 (Initial fetch -> Miss -> Populate Cache)...\\n`;
-      const t1 = performance.now();
-      const res1 = await fetch(path, { headers: { 'Accept': 'application/json' } });
-      const lat1 = Math.round(performance.now() - t1);
-      const cache1 = res1.headers.get('X-Cache') || 'MISS';
-      const backend1 = res1.headers.get('X-Upstream-Backend') || 'Upstream Backend';
-      consoleBox.textContent += `    HTTP ${res1.status} | Cache: ${cache1} | Origin: ${backend1} | Latency: ${lat1}ms\\n\\n`;
-
-      // 2nd request (Immediate Edge Cache HIT)
-      consoleBox.textContent += `==> Step 2: Request 2 (Immediate repeat -> Sub-millisecond EDGE CACHE HIT)...\\n`;
-      const t2 = performance.now();
-      const res2 = await fetch(path, { headers: { 'Accept': 'application/json' } });
-      const lat2 = Math.round(performance.now() - t2);
-      const cache2 = res2.headers.get('X-Cache') || 'HIT';
-      const proxyLat2 = res2.headers.get('X-Proxy-Latency') || '0ms (Edge Cache)';
-      consoleBox.textContent += `    HTTP ${res2.status} | Cache: ⚡ ${cache2} (Sub-ms) | Latency: ${lat2}ms (Internal: ${proxyLat2})\\n\\n`;
-      consoleBox.textContent += `✨ Result: Edge Cache eliminated upstream backend round-trip overhead! Speedup verified.`;
-
-      fetchStatus();
-      fetchMetrics();
-    }
-
-    async function testSingleFlightStampede() {
-      const consoleBox = document.getElementById('testOutput');
-      consoleBox.textContent = `[SINGLEFLIGHT COALESCING DRILL] Simulating concurrent Thundering Herd (Cache Stampede)...\\n\\n`;
-      consoleBox.textContent += `==> Firing 6 concurrent requests to uncached route at the exact same millisecond...\\n`;
-
-      const stampedePath = '/hello?stampede=' + Date.now();
-      const t0 = performance.now();
-
-      try {
-        const requests = Array.from({ length: 6 }, (_, i) => 
-          fetch(stampedePath, { headers: { 'Cache-Control': 'no-cache' } })
-            .then(async res => {
-              const lat = Math.round(performance.now() - t0);
-              const coalesced = res.headers.get('X-Coalesced') === 'true';
-              const waiters = res.headers.get('X-Coalesced-Waiters') || '0';
-              const backend = res.headers.get('X-Upstream-Backend') || '-';
-              return { index: i + 1, status: res.status, coalesced, waiters, backend, lat };
-            })
-        );
-
-        const results = await Promise.all(requests);
-        results.forEach(r => {
-          const coalBadge = r.coalesced ? '⚡ COALESCED (SingleFlight Hitchhiker)' : '🚀 INITIATOR (Primary Upstream Request)';
-          consoleBox.textContent += `    Request #${r.index}: HTTP ${r.status} | ${coalBadge} | Waiters: ${r.waiters} | ${r.lat}ms\\n`;
-        });
-
-        const coalescedCount = results.filter(r => r.coalesced).length;
-        consoleBox.textContent += `\\n✨ Result: SingleFlight coalesced ${coalescedCount} of 6 concurrent requests into ONE upstream call! Upstream load reduced by ${(coalescedCount / 6 * 100).toFixed(1)}%.`;
-      } catch (err) {
-        consoleBox.textContent += `\\n❌ Drill error: ${err.message}`;
-      }
-
-      fetchStatus();
-      fetchMetrics();
-    }
-
-    async function sendBatchRequests(count) {
-      const pathInput = document.getElementById('testPath');
-      let path = pathInput.value.trim();
-      if (!path.startsWith('/')) path = '/' + path;
-
-      const consoleBox = document.getElementById('testOutput');
-      consoleBox.textContent = `[BATCH SIMULATION] Dispatching ${count} requests through strategy '${currentStrategy}'...\\n`;
-
-      const hits = {};
-      currentBackends.forEach(b => hits[b.url] = 0);
-
-      for (let i = 1; i <= count; i++) {
-        try {
-          const res = await fetch(path, { headers: { 'Accept': 'application/json' } });
-          const upstream = res.headers.get('X-Upstream-Backend') || 'Unknown';
-          const cacheHeader = res.headers.get('X-Cache') || 'NONE';
-          hits[upstream] = (hits[upstream] || 0) + 1;
-          consoleBox.textContent += `#${i.toString().padStart(2, '0')}: HTTP ${res.status} [Cache: ${cacheHeader}] -> ${upstream}\\n`;
-        } catch (e) {
-          consoleBox.textContent += `#${i.toString().padStart(2, '0')}: FAILED -> ${e.message}\\n`;
-        }
-        consoleBox.scrollTop = consoleBox.scrollHeight;
-      }
-
-      renderDistribution(hits, count);
-      fetchStatus();
-      fetchMetrics();
-    }
-
-    async function sendSpamRequests(count) {
-      const pathInput = document.getElementById('testPath');
-      let path = pathInput.value.trim();
-      if (!path.startsWith('/')) path = '/' + path;
-
-      const consoleBox = document.getElementById('testOutput');
-      consoleBox.textContent = `[BURST RATE-LIMIT TEST] Firing ${count} rapid concurrent requests to test token-bucket limiter...\\n`;
-
-      const promises = [];
-      for (let i = 1; i <= count; i++) {
-        promises.push(
-          fetch(path, { headers: { 'Accept': 'application/json' } })
-            .then(res => {
-              const rem = res.headers.get('X-RateLimit-Remaining');
-              const tag = res.status === 429 ? '🚫 [429 THROTTLED]' : `✓ [${res.status} OK]`;
-              consoleBox.textContent += `${tag} Req #${i} | Remaining Tokens: ${rem || '0'}\\n`;
-              consoleBox.scrollTop = consoleBox.scrollHeight;
-            })
-            .catch(err => {
-              consoleBox.textContent += `Err #${i}: ${err.message}\\n`;
-            })
-        );
-      }
-      await Promise.all(promises);
-      fetchStatus();
-      fetchMetrics();
-    }
-
-    async function testCircuitFailover() {
-      const consoleBox = document.getElementById('testOutput');
-      consoleBox.textContent = `[CIRCUIT BREAKER & IN-FLIGHT FAILOVER DRILL]\\nSimulating sudden upstream outage & verifying zero-downtime rerouting...\\n\\n`;
-
-      if (currentBackends.length < 2) {
-        consoleBox.textContent += `⚠️ Failover drill requires at least 2 registered backends. Please add another backend first.`;
-        return;
-      }
-
-      const primary = currentBackends[0].url;
-
-      // 1. Manually trip primary backend
-      consoleBox.textContent += `==> Step 1: Simulating outage by manually tripping circuit for primary backend: ${primary}...\\n`;
-      try {
-        await fetch('/fluxgate/circuit-breakers/trip', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: primary, reason: 'Chaos Drill Simulation' })
-        });
-        consoleBox.textContent += `    ✓ Circuit for ${primary} is now OPEN (Traffic blocked from hitting this host).\\n\\n`;
-      } catch (e) {
-        consoleBox.textContent += `    Failed to trip circuit: ${e.message}\\n`;
-      }
-
-      // 2. Dispatch request to /hello (cache-bypassed)
-      consoleBox.textContent += `==> Step 2: Client sends request to reverse proxy...\\n`;
-      const t1 = performance.now();
-      try {
-        const res = await fetch('/hello', {
-          headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
-        });
-        const lat = Math.round(performance.now() - t1);
-        const upstream = res.headers.get('X-Upstream-Backend') || 'Unknown';
-        const cbHeader = res.headers.get('X-Circuit-Breaker') || 'N/A';
-        const failovers = res.headers.get('X-Failover-Attempts') || '0';
-        const failoverOrigin = res.headers.get('X-Failover-Origin');
-
-        consoleBox.textContent +=
-          `    HTTP ${res.status} ${res.statusText}\\n` +
-          `    X-Upstream-Backend: ${upstream}\\n` +
-          `    X-Circuit-Breaker: ${cbHeader}\\n` +
-          `    X-Failover-Attempts: ${failovers}\\n` +
-          (failoverOrigin ? `    X-Failover-Origin: ${failoverOrigin}\\n` : '') +
-          `    Latency: ${lat}ms\\n\\n` +
-          `✨ Result: Request was transparently rerouted to alternate healthy backend without client-facing errors!\\n`;
-      } catch (err) {
-        consoleBox.textContent += `    [FAIL] Request failed: ${err.message}\\n`;
-      }
-
-      fetchStatus();
-      fetchMetrics();
-    }
-
-    async function toggleCircuitBreaker() {
+    async function toggleCircuitBreakers() {
       try {
         const res = await fetch('/fluxgate/circuit-breakers/toggle', { method: 'POST' });
         if (res.ok) {
           fetchStatus();
+          showToast('Toggled circuit breaker protection', 'info');
         }
-      } catch (e) {
-        alert('Failed to toggle circuit breaker: ' + e.message);
+      } catch (err) {
+        showToast('Circuit breaker toggle error: ' + err.message, 'error');
       }
     }
 
@@ -1504,11 +1585,12 @@
       try {
         const res = await fetch('/fluxgate/circuit-breakers/reset', { method: 'POST' });
         if (res.ok) {
-          alert('✓ All circuit breakers reset to CLOSED.');
+          logConsole('OK', 'All circuit breakers reset to CLOSED.');
+          showToast('All circuits reset to CLOSED', 'success');
           fetchStatus();
         }
-      } catch (e) {
-        alert('Failed to reset circuit breakers: ' + e.message);
+      } catch (err) {
+        showToast('Failed to reset circuits: ' + err.message, 'error');
       }
     }
 
@@ -1517,13 +1599,15 @@
         const res = await fetch('/fluxgate/circuit-breakers/trip', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: url, reason: 'Manual operator trip' })
+          body: JSON.stringify({ url, reason: 'Manual operator trip' })
         });
         if (res.ok) {
+          logConsole('WARN', `Circuit tripped OPEN on ${url}.`);
+          showToast(`Tripped circuit for ${url}`, 'warn');
           fetchStatus();
         }
-      } catch (e) {
-        alert('Failed to trip circuit: ' + e.message);
+      } catch (err) {
+        showToast('Failed to trip circuit: ' + err.message, 'error');
       }
     }
 
@@ -1532,69 +1616,111 @@
         const res = await fetch('/fluxgate/circuit-breakers/reset', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: url })
+          body: JSON.stringify({ url })
         });
         if (res.ok) {
+          logConsole('OK', `Circuit reset to CLOSED on ${url}.`);
+          showToast(`Reset circuit for ${url}`, 'success');
           fetchStatus();
         }
-      } catch (e) {
-        alert('Failed to reset circuit: ' + e.message);
+      } catch (err) {
+        showToast('Failed to reset circuit: ' + err.message, 'error');
       }
     }
 
     async function toggleDrain(url, isDraining) {
+      const endpoint = isDraining ? '/fluxgate/backends/undrain' : '/fluxgate/backends/drain';
       try {
-        const endpoint = isDraining ? '/fluxgate/backends/undrain' : '/fluxgate/backends/drain';
         const res = await fetch(`${endpoint}?url=${encodeURIComponent(url)}`, { method: 'POST' });
         if (res.ok) {
+          logConsole('INFO', `${isDraining ? 'Undrained' : 'Draining'} backend ${url}.`);
+          showToast(`${isDraining ? 'Undrained' : 'Draining'} ${url}`, 'info');
           fetchStatus();
         } else {
-          alert('Failed to update backend drain state');
+          showToast('Failed to update drain state', 'error');
         }
-      } catch (e) {
-        alert('Error: ' + e.message);
+      } catch (err) {
+        showToast('Drain error: ' + err.message, 'error');
       }
     }
 
-    function renderDistribution(hits, total) {
-      const container = document.getElementById('distributionContainer');
-      const bar = document.getElementById('distBar');
-      const legend = document.getElementById('distLegend');
-      container.style.display = 'block';
-
-      bar.innerHTML = '';
-      legend.innerHTML = '';
-
-      let idx = 0;
-      for (const [url, count] of Object.entries(hits)) {
-        if (count === 0) continue;
-        const color = COLORS[idx % COLORS.length];
-        const pct = ((count / total) * 100).toFixed(1);
-
-        const seg = document.createElement('div');
-        seg.className = 'dist-segment';
-        seg.style.width = pct + '%';
-        seg.style.background = color;
-        seg.title = `${url}: ${count} (${pct}%)`;
-        bar.appendChild(seg);
-
-        const leg = document.createElement('div');
-        leg.className = 'dist-legend-item';
-        leg.innerHTML = `<span class="color-dot" style="background: ${color}"></span> <strong>${escapeHtml(url)}</strong>: ${escapeHtml(count)} (${escapeHtml(pct)}%)`;
-        legend.appendChild(leg);
-
-        idx++;
+    async function registerBackend(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-backend-url');
+      const url = input.value.trim();
+      if (!url) return;
+      try {
+        const res = await fetch('/fluxgate/backends', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        if (res.ok) {
+          input.value = '';
+          logConsole('OK', `Registered & probed upstream node: ${url}`);
+          showToast(`Registered ${url}`, 'success');
+          fetchStatus();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showToast('Error: ' + (err.error || 'Failed to register backend'), 'error');
+        }
+      } catch (err) {
+        showToast('Network error: ' + err.message, 'error');
       }
     }
 
-    // Auto-refresh cluster status and metrics
-    setInterval(() => {
-      fetchStatus();
-      fetchMetrics();
-    }, 2500);
+    async function removeBackend(url) {
+      try {
+        const res = await fetch('/fluxgate/backends?url=' + encodeURIComponent(url), { method: 'DELETE' });
+        if (res.ok) {
+          logConsole('WARN', `Removed upstream backend: ${url}`);
+          showToast('Upstream backend removed', 'info');
+          fetchStatus();
+        } else {
+          showToast('Failed to remove backend', 'error');
+        }
+      } catch (err) {
+        showToast('Remove error: ' + err.message, 'error');
+      }
+    }
 
-    fetchStatus();
-    fetchMetrics();
+    async function probeCluster() {
+      const icon = document.getElementById('probe-icon');
+      icon.classList.add('animate-spin');
+      try {
+        await fetch('/fluxgate/health-check', { method: 'POST' });
+        await fetchStatus();
+        const d = appState.statusData;
+        if (d) {
+          logConsole('INFO', `Cluster probe completed: ${d.healthyCount}/${d.totalCount} nodes responsive.`);
+          showToast(`Cluster probed: ${d.healthyCount}/${d.totalCount} nodes healthy`, 'success');
+        }
+      } catch (err) {
+        showToast('Probe failed: ' + err.message, 'error');
+      } finally {
+        icon.classList.remove('animate-spin');
+      }
+    }
+
+    async function clearTrafficLogs() {
+      try {
+        await fetch('/fluxgate/metrics', { method: 'DELETE' });
+        refreshAll();
+        showToast('Traffic stream cleared', 'info');
+      } catch (err) {
+        showToast('Failed to clear logs: ' + err.message, 'error');
+      }
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      setTheme(appState.theme);
+      switchTab('overview');
+      renderFilterPills();
+      renderConsoles();
+      refreshAll();
+      setInterval(refreshAll, 2500);
+    });
   </script>
 </body>
 </html>
