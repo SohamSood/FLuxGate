@@ -25,11 +25,15 @@ public class RateLimiterService {
     private final AtomicBoolean enabled = new AtomicBoolean(true);
     private final AtomicInteger capacity = new AtomicInteger(60);
     private final AtomicInteger refillRatePerMinute = new AtomicInteger(60);
+    private final AtomicInteger globalCapacity = new AtomicInteger(5000);
+    private final AtomicInteger globalRefillRatePerMinute = new AtomicInteger(30000);
+    private final AtomicInteger maxTrackedIps = new AtomicInteger(50000);
 
     private final AtomicLong totalAllowedRequests = new AtomicLong(0);
     private final AtomicLong totalBlockedRequests = new AtomicLong(0);
 
     private final Map<String, TokenBucket> ipBuckets = new ConcurrentHashMap<>();
+    private volatile TokenBucket globalBucket;
 
     // Idle buckets older than this TTL are evicted to prevent unbounded memory growth
     // under high client-IP cardinality.
@@ -43,9 +47,13 @@ public class RateLimiterService {
             this.enabled.set(properties.getRateLimit().isEnabled());
             this.capacity.set(Math.max(1, properties.getRateLimit().getCapacity()));
             this.refillRatePerMinute.set(Math.max(1, properties.getRateLimit().getRefillRatePerMinute()));
+            this.globalCapacity.set(Math.max(0, properties.getRateLimit().getGlobalCapacity()));
+            this.globalRefillRatePerMinute.set(Math.max(0, properties.getRateLimit().getGlobalRefillRatePerMinute()));
+            this.maxTrackedIps.set(Math.max(10, properties.getRateLimit().getMaxTrackedIps()));
         }
-        log.info("[RATE-LIMITER] Initialized: enabled={}, capacity={}, refillRatePerMinute={}, bucketIdleTtlSeconds={}",
-                enabled.get(), capacity.get(), refillRatePerMinute.get(), BUCKET_IDLE_TTL_SECONDS);
+        this.globalBucket = new TokenBucket(Math.max(1, globalCapacity.get()));
+        log.info("[RATE-LIMITER] Initialized: enabled={}, capacity={}, refillRatePerMinute={}, globalCapacity={}, maxTrackedIps={}, bucketIdleTtlSeconds={}",
+                enabled.get(), capacity.get(), refillRatePerMinute.get(), globalCapacity.get(), maxTrackedIps.get(), BUCKET_IDLE_TTL_SECONDS);
     }
 
     /**
@@ -62,9 +70,28 @@ public class RateLimiterService {
             return new RateLimitResult(true, capacity.get(), capacity.get(), 0, key);
         }
 
+        // Global rate limit protects against distributed multi-IP floods
+        int gCap = globalCapacity.get();
+        int gRefill = globalRefillRatePerMinute.get();
+        if (gCap > 0 && gRefill > 0) {
+            double gRefillPerSec = (double) gRefill / 60.0;
+            double gRefillPerNano = gRefillPerSec / 1_000_000_000.0;
+            if (!globalBucket.tryConsume(1.0, gCap, gRefillPerNano)) {
+                totalBlockedRequests.incrementAndGet();
+                long resetSeconds = Math.max(1, (long) Math.ceil(Math.max(0.0, 1.0 - globalBucket.getTokens()) / gRefillPerSec));
+                log.warn("[GLOBAL RATE-LIMIT EXCEEDED] Global capacity={} Refill={}/min exceeded by IP={}",
+                        gCap, gRefill, key);
+                return new RateLimitResult(false, 0, gCap, resetSeconds, key);
+            }
+        }
+
         int currentCapacity = capacity.get();
         double refillRatePerSec = (double) refillRatePerMinute.get() / 60.0;
         double refillRatePerNano = refillRatePerSec / 1_000_000_000.0;
+
+        if (!ipBuckets.containsKey(key) && ipBuckets.size() >= maxTrackedIps.get()) {
+            evictToBound();
+        }
 
         TokenBucket bucket = ipBuckets.computeIfAbsent(key, k -> new TokenBucket(currentCapacity));
         boolean consumed = bucket.tryConsume(1.0, currentCapacity, refillRatePerNano);
@@ -113,6 +140,26 @@ public class RateLimiterService {
      */
     void evictIdleBuckets(long cutoffNanos) {
         ipBuckets.entrySet().removeIf(entry -> entry.getValue().getLastAccessNanos() < cutoffNanos);
+    }
+
+    /**
+     * Bounds {@code ipBuckets} to {@code maxTrackedIps} under high-cardinality IP floods
+     * by first evicting idle buckets and then removing oldest/excess entries if still full.
+     */
+    private void evictToBound() {
+        long cutoffNanos = System.nanoTime() - TimeUnit.SECONDS.toNanos(BUCKET_IDLE_TTL_SECONDS);
+        evictIdleBuckets(cutoffNanos);
+        int cap = maxTrackedIps.get();
+        if (ipBuckets.size() < cap) {
+            return;
+        }
+        int toRemove = Math.max(1, cap / 10);
+        var it = ipBuckets.keySet().iterator();
+        while (it.hasNext() && toRemove > 0) {
+            it.next();
+            it.remove();
+            toRemove--;
+        }
     }
 
     public boolean isEnabled() {

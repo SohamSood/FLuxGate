@@ -43,6 +43,8 @@ public class ReverseProxyController {
     private final Set<String> trustedProxies;
     private final ObjectMapper objectMapper;
     private final com.fluxgate.service.SessionAffinityService sessionAffinityService;
+    private final int maxRequestSizeBytes;
+    private final java.util.concurrent.Semaphore concurrencyLimiter;
 
     public ReverseProxyController(IpAccessControlService ipAccessControlService,
                                   RateLimiterService rateLimiterService,
@@ -74,6 +76,10 @@ public class ReverseProxyController {
                 : Set.of();
         this.objectMapper = new ObjectMapper();
         this.sessionAffinityService = sessionAffinityService;
+        int maxReqBytes = properties.getProxy() != null ? properties.getProxy().getMaxRequestSizeBytes() : 10 * 1024 * 1024;
+        this.maxRequestSizeBytes = Math.max(0, maxReqBytes);
+        int maxConc = properties.getProxy() != null ? properties.getProxy().getMaxConcurrentRequests() : 2000;
+        this.concurrencyLimiter = maxConc > 0 ? new java.util.concurrent.Semaphore(maxConc) : null;
     }
 
     /**
@@ -158,49 +164,75 @@ public class ReverseProxyController {
         String clientIp = ProxyHeaderUtils.extractClientIp(request, trustedProxies);
         String requestId = ProxyHeaderUtils.resolveRequestId(request);
 
+        // 0. Request Payload Size Guard (prevents memory exhaustion from oversized payloads)
+        long contentLength = request.getContentLengthLong();
+        if (maxRequestSizeBytes > 0 && ((contentLength > maxRequestSizeBytes) || (body != null && body.length > maxRequestSizeBytes))) {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-Request-Id", requestId);
+            return errorResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Payload Too Large",
+                    "Request body exceeds maximum allowed size of " + maxRequestSizeBytes + " bytes.",
+                    clientIp, requestId, headers, null);
+        }
+
         // 1. IP Access Control Firewall
         if (!ipAccessControlService.isAllowed(clientIp)) {
             return handleIpBlocked(request, uri, clientIp, requestId);
         }
 
-        // 2. Rate Limiting Check
+        // 2. Rate Limiting Check (Global + Per-IP)
         RateLimitResult rateLimitResult = rateLimiterService.tryConsume(clientIp);
         if (!rateLimitResult.isAllowed()) {
             return handleRateLimitExceeded(request, uri, clientIp, rateLimitResult, requestId);
         }
 
-        String method = request.getMethod();
-        String queryString = request.getQueryString();
-        String cacheKey = ProxyHeaderUtils.buildCacheKey(method, uri, queryString);
-        boolean isCacheableMethod = "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method);
-        boolean hasAuthContext = request.getHeader("Authorization") != null || request.getHeader("Cookie") != null;
-        boolean cacheBypassRequested = ProxyHeaderUtils.isBypassCacheRequested(request) || hasAuthContext;
-
-        ProxyExecutionPipeline.DispatchContext context = new ProxyExecutionPipeline.DispatchContext(
-                body, cacheKey, isCacheableMethod, cacheBypassRequested, requestId
-        );
-
-        // 3. Edge Cache Lookup for idempotent read requests
-        if (isCacheableMethod && !cacheBypassRequested && responseCacheService.isEnabled()) {
-            Optional<CachedResponse> cachedOpt = responseCacheService.get(cacheKey);
-            if (cachedOpt.isPresent()) {
-                return handleCacheHit(cachedOpt.get(), clientIp, method, uri, rateLimitResult, requestId);
-            }
+        // 2b. Concurrency Bulkhead (sheds excess concurrent load before exhausting threads/sockets)
+        if (concurrencyLimiter != null && !concurrencyLimiter.tryAcquire()) {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-Request-Id", requestId);
+            headers.set("Retry-After", "1");
+            return errorResponse(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable",
+                    "Gateway concurrency limit reached. Please retry shortly.",
+                    clientIp, requestId, headers, null);
         }
 
-        // 4. Dispatch through modular execution pipeline (coalescing, circuit breakers, failover, tracing)
-        ProxyPipelineResult result = pipeline.dispatch(request, context);
+        try {
+            String method = request.getMethod();
+            String queryString = request.getQueryString();
+            String cacheKey = ProxyHeaderUtils.buildCacheKey(method, uri, queryString);
+            boolean isCacheableMethod = "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method);
+            boolean hasAuthContext = request.getHeader("Authorization") != null || request.getHeader("Cookie") != null;
+            boolean cacheBypassRequested = ProxyHeaderUtils.isBypassCacheRequested(request) || hasAuthContext;
 
-        // 5. Record traffic metrics
-        recordMetrics(clientIp, method, uri, result);
+            ProxyExecutionPipeline.DispatchContext context = new ProxyExecutionPipeline.DispatchContext(
+                    body, cacheKey, isCacheableMethod, cacheBypassRequested, requestId
+            );
 
-        // 6. Enrich and return response
-        HttpHeaders responseHeaders = enrichResponse(result, rateLimitResult, requestId, request.isSecure());
+            // 3. Edge Cache Lookup for idempotent read requests
+            if (isCacheableMethod && !cacheBypassRequested && responseCacheService.isEnabled()) {
+                Optional<CachedResponse> cachedOpt = responseCacheService.get(cacheKey);
+                if (cachedOpt.isPresent()) {
+                    return handleCacheHit(cachedOpt.get(), clientIp, method, uri, rateLimitResult, requestId);
+                }
+            }
 
-        return ResponseEntity
-                .status(result.response().getStatusCode())
-                .headers(responseHeaders)
-                .body(result.response().getBody());
+            // 4. Dispatch through modular execution pipeline (coalescing, circuit breakers, failover, tracing)
+            ProxyPipelineResult result = pipeline.dispatch(request, context);
+
+            // 5. Record traffic metrics
+            recordMetrics(clientIp, method, uri, result);
+
+            // 6. Enrich and return response
+            HttpHeaders responseHeaders = enrichResponse(result, rateLimitResult, requestId, request.isSecure());
+
+            return ResponseEntity
+                    .status(result.response().getStatusCode())
+                    .headers(responseHeaders)
+                    .body(result.response().getBody());
+        } finally {
+            if (concurrencyLimiter != null) {
+                concurrencyLimiter.release();
+            }
+        }
     }
 
     private ResponseEntity<byte[]> handleIpBlocked(

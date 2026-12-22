@@ -165,6 +165,8 @@ public class FluxGateProperties {
         private int connectTimeoutMs = 3000;
         private int readTimeoutMs = 10000;
         private int maxResponseSizeBytes = 10 * 1024 * 1024; // 10MB default buffer limit to prevent OOM
+        private int maxRequestSizeBytes = 10 * 1024 * 1024; // 10MB default incoming request body limit
+        private int maxConcurrentRequests = 2000; // Concurrency bulkhead limit (0 = unlimited)
 
         public int getConnectTimeoutMs() {
             return connectTimeoutMs;
@@ -189,12 +191,31 @@ public class FluxGateProperties {
         public void setMaxResponseSizeBytes(int maxResponseSizeBytes) {
             this.maxResponseSizeBytes = maxResponseSizeBytes;
         }
+
+        public int getMaxRequestSizeBytes() {
+            return maxRequestSizeBytes;
+        }
+
+        public void setMaxRequestSizeBytes(int maxRequestSizeBytes) {
+            this.maxRequestSizeBytes = maxRequestSizeBytes;
+        }
+
+        public int getMaxConcurrentRequests() {
+            return maxConcurrentRequests;
+        }
+
+        public void setMaxConcurrentRequests(int maxConcurrentRequests) {
+            this.maxConcurrentRequests = maxConcurrentRequests;
+        }
     }
 
     public static class RateLimit {
         private boolean enabled = true;
         private int capacity = 60;
         private int refillRatePerMinute = 60;
+        private int globalCapacity = 5000;
+        private int globalRefillRatePerMinute = 30000;
+        private int maxTrackedIps = 50000;
 
         public boolean isEnabled() {
             return enabled;
@@ -219,12 +240,38 @@ public class FluxGateProperties {
         public void setRefillRatePerMinute(int refillRatePerMinute) {
             this.refillRatePerMinute = refillRatePerMinute;
         }
+
+        public int getGlobalCapacity() {
+            return globalCapacity;
+        }
+
+        public void setGlobalCapacity(int globalCapacity) {
+            this.globalCapacity = globalCapacity;
+        }
+
+        public int getGlobalRefillRatePerMinute() {
+            return globalRefillRatePerMinute;
+        }
+
+        public void setGlobalRefillRatePerMinute(int globalRefillRatePerMinute) {
+            this.globalRefillRatePerMinute = globalRefillRatePerMinute;
+        }
+
+        public int getMaxTrackedIps() {
+            return maxTrackedIps;
+        }
+
+        public void setMaxTrackedIps(int maxTrackedIps) {
+            this.maxTrackedIps = maxTrackedIps;
+        }
     }
 
     public static class Cache {
         private boolean enabled = true;
         private int defaultTtlSeconds = 30;
         private int maxEntries = 500;
+        private int maxEntrySizeBytes = 512 * 1024; // 512KB per cached entry
+        private long maxTotalBytes = 50L * 1024 * 1024; // 50MB total edge cache budget
 
         public boolean isEnabled() {
             return enabled;
@@ -248,6 +295,22 @@ public class FluxGateProperties {
 
         public void setMaxEntries(int maxEntries) {
             this.maxEntries = maxEntries;
+        }
+
+        public int getMaxEntrySizeBytes() {
+            return maxEntrySizeBytes;
+        }
+
+        public void setMaxEntrySizeBytes(int maxEntrySizeBytes) {
+            this.maxEntrySizeBytes = maxEntrySizeBytes;
+        }
+
+        public long getMaxTotalBytes() {
+            return maxTotalBytes;
+        }
+
+        public void setMaxTotalBytes(long maxTotalBytes) {
+            this.maxTotalBytes = maxTotalBytes;
         }
     }
 
@@ -329,6 +392,7 @@ public class FluxGateProperties {
          */
         private String adminToken;
         private boolean allowPrivateBackends = false;
+        private boolean exposeBackendTopology = true;
 
         public boolean isEnabled() {
             return enabled;
@@ -376,6 +440,14 @@ public class FluxGateProperties {
 
         public void setAllowPrivateBackends(boolean allowPrivateBackends) {
             this.allowPrivateBackends = allowPrivateBackends;
+        }
+
+        public boolean isExposeBackendTopology() {
+            return exposeBackendTopology;
+        }
+
+        public void setExposeBackendTopology(boolean exposeBackendTopology) {
+            this.exposeBackendTopology = exposeBackendTopology;
         }
     }
 

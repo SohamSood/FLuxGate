@@ -125,5 +125,28 @@ class ResponseCacheServiceTest {
         cacheService.put("GET:/token", new ResponseCacheService.CacheEntry(200, noStoreHeaders, "tok".getBytes(StandardCharsets.UTF_8), "backend", 0));
         assertFalse(cacheService.get("GET:/token").isPresent());
     }
+
+    @Test
+    void testSkipsOversizedEntryAndEnforcesTotalByteBudget() {
+        FluxGateProperties p = new FluxGateProperties();
+        p.getCache().setEnabled(true);
+        p.getCache().setMaxEntries(100);
+        p.getCache().setMaxEntrySizeBytes(50);
+        p.getCache().setMaxTotalBytes(80);
+        ResponseCacheService boundedCache = new ResponseCacheService(p);
+
+        HttpHeaders headers = new HttpHeaders();
+        // 60 bytes > maxEntrySizeBytes (50) -> should not be cached
+        boundedCache.put("GET:/too-big", new ResponseCacheService.CacheEntry(200, headers, new byte[60], "backend", 0));
+        assertFalse(boundedCache.get("GET:/too-big").isPresent());
+
+        // Add two 45-byte entries (total 90 > 80) -> eviction keeps total bytes <= 80
+        boundedCache.put("GET:/a", new ResponseCacheService.CacheEntry(200, headers, new byte[45], "backend", 0));
+        boundedCache.put("GET:/b", new ResponseCacheService.CacheEntry(200, headers, new byte[45], "backend", 0));
+
+        long totalBytes = (Long) boundedCache.getStats().get("currentTotalBytes");
+        assertTrue(totalBytes <= 80, "Total cached bytes should not exceed maxTotalBytes");
+        assertEquals(1, boundedCache.getEntriesCount());
+    }
 }
 

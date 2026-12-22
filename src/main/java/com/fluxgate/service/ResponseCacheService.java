@@ -20,10 +20,13 @@ public class ResponseCacheService {
     private final AtomicLong hitCount = new AtomicLong(0);
     private final AtomicLong missCount = new AtomicLong(0);
     private final AtomicLong purgeCount = new AtomicLong(0);
+    private final AtomicLong currentTotalBytes = new AtomicLong(0);
 
     private volatile boolean enabled;
     private volatile int defaultTtlSeconds;
     private volatile int maxEntries;
+    private volatile int maxEntrySizeBytes;
+    private volatile long maxTotalBytes;
 
     /**
      * Input payload for caching a single edge response.
@@ -42,6 +45,8 @@ public class ResponseCacheService {
         this.enabled = cacheProps != null ? cacheProps.isEnabled() : true;
         this.defaultTtlSeconds = cacheProps != null ? cacheProps.getDefaultTtlSeconds() : 30;
         this.maxEntries = cacheProps != null ? cacheProps.getMaxEntries() : 500;
+        this.maxEntrySizeBytes = cacheProps != null ? cacheProps.getMaxEntrySizeBytes() : 512 * 1024;
+        this.maxTotalBytes = cacheProps != null ? cacheProps.getMaxTotalBytes() : 50L * 1024 * 1024;
     }
 
     public Optional<CachedResponse> get(String key) {
@@ -56,7 +61,10 @@ public class ResponseCacheService {
         }
 
         if (entry.isExpired()) {
-            cache.remove(key);
+            CachedResponse removed = cache.remove(key);
+            if (removed != null) {
+                currentTotalBytes.addAndGet(-removed.getBody().length);
+            }
             missCount.incrementAndGet();
             return Optional.empty();
         }
@@ -97,28 +105,41 @@ public class ResponseCacheService {
             }
         }
 
-        // Capacity protection: if size exceeds maxEntries, evict expired or first found
-        if (cache.size() >= maxEntries) {
-            evictExcess();
+        int bodyBytes = entry.body() != null ? entry.body().length : 0;
+        if (maxEntrySizeBytes > 0 && bodyBytes > maxEntrySizeBytes) {
+            return;
+        }
+        if (maxTotalBytes > 0 && bodyBytes > maxTotalBytes) {
+            return;
+        }
+
+        // Capacity protection: if size or byte budget exceeds limit, evict expired or oldest entries
+        if (cache.size() >= maxEntries || (maxTotalBytes > 0 && currentTotalBytes.get() + bodyBytes > maxTotalBytes)) {
+            evictExcess(bodyBytes);
         }
 
         int finalTtl = entry.ttlSeconds() > 0 ? entry.ttlSeconds() : defaultTtlSeconds;
-        cache.put(key, new CachedResponse(
+        CachedResponse newCached = new CachedResponse(
                 entry.statusCode(),
                 entry.headers(),
                 entry.body(),
                 entry.originBackend(),
                 finalTtl
-        ));
+        );
+        CachedResponse previous = cache.put(key, newCached);
+        long delta = newCached.getBody().length - (previous != null ? previous.getBody().length : 0L);
+        currentTotalBytes.addAndGet(delta);
     }
 
     public boolean invalidate(String key) {
         if (key == null) return false;
-        boolean removed = cache.remove(key) != null;
-        if (removed) {
+        CachedResponse removed = cache.remove(key);
+        if (removed != null) {
+            currentTotalBytes.addAndGet(-removed.getBody().length);
             purgeCount.incrementAndGet();
+            return true;
         }
-        return removed;
+        return false;
     }
 
     public int invalidatePath(String path) {
@@ -126,7 +147,9 @@ public class ResponseCacheService {
         int removedCount = 0;
         for (String key : cache.keySet()) {
             if (key.contains(path)) {
-                if (cache.remove(key) != null) {
+                CachedResponse removed = cache.remove(key);
+                if (removed != null) {
+                    currentTotalBytes.addAndGet(-removed.getBody().length);
                     removedCount++;
                 }
             }
@@ -140,26 +163,32 @@ public class ResponseCacheService {
     public void clear() {
         int count = cache.size();
         cache.clear();
+        currentTotalBytes.set(0);
         purgeCount.addAndGet(count);
     }
 
-    private void evictExcess() {
+    private void evictExcess(int incomingBytes) {
         // First pass: remove expired items
         Iterator<Map.Entry<String, CachedResponse>> it = cache.entrySet().iterator();
-        while (it.hasNext() && cache.size() >= maxEntries) {
+        while (it.hasNext() && (cache.size() >= maxEntries
+                || (maxTotalBytes > 0 && currentTotalBytes.get() + incomingBytes > maxTotalBytes))) {
             Map.Entry<String, CachedResponse> entry = it.next();
             if (entry.getValue().isExpired()) {
                 it.remove();
+                currentTotalBytes.addAndGet(-entry.getValue().getBody().length);
             }
         }
-        // Second pass: if still at capacity, evict any 10%
-        if (cache.size() >= maxEntries) {
-            int toRemove = Math.max(1, maxEntries / 10);
-            Iterator<String> keys = cache.keySet().iterator();
-            while (keys.hasNext() && toRemove > 0) {
-                keys.next();
-                keys.remove();
-                toRemove--;
+        // Second pass: if still over entry or byte budget, evict entries until within budget
+        if (cache.size() >= maxEntries || (maxTotalBytes > 0 && currentTotalBytes.get() + incomingBytes > maxTotalBytes)) {
+            int minToRemove = cache.size() >= maxEntries ? Math.max(1, maxEntries / 10) : 0;
+            Iterator<Map.Entry<String, CachedResponse>> entries = cache.entrySet().iterator();
+            int removed = 0;
+            while (entries.hasNext() && (removed < minToRemove
+                    || (maxTotalBytes > 0 && currentTotalBytes.get() + incomingBytes > maxTotalBytes))) {
+                Map.Entry<String, CachedResponse> entry = entries.next();
+                entries.remove();
+                currentTotalBytes.addAndGet(-entry.getValue().getBody().length);
+                removed++;
             }
         }
     }
@@ -188,6 +217,8 @@ public class ResponseCacheService {
         stats.put("defaultTtlSeconds", defaultTtlSeconds);
         stats.put("maxEntries", maxEntries);
         stats.put("entriesCount", cache.size());
+        stats.put("currentTotalBytes", Math.max(0L, currentTotalBytes.get()));
+        stats.put("maxTotalBytes", maxTotalBytes);
         stats.put("hitCount", hits);
         stats.put("missCount", misses);
         stats.put("purgeCount", purgeCount.get());

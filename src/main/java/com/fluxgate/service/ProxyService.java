@@ -94,7 +94,9 @@ public class ProxyService {
             // Extract response headers and enrich with proxy diagnostic telemetry
             HttpHeaders responseHeaders = ProxyHeaderUtils.extractResponseHeaders(upstreamResponse.headers().map());
             responseHeaders.set("X-Proxy-By", "FluxGate");
-            responseHeaders.set("X-Upstream-Backend", backend.getUrl());
+            if (properties.getSecurity() == null || properties.getSecurity().isExposeBackendTopology()) {
+                responseHeaders.set("X-Upstream-Backend", backend.getUrl());
+            }
             responseHeaders.set("X-Proxy-Latency", latencyMs + "ms");
 
             log.info("[PROXY] RequestId={} Method={} Path={} Query={} Backend={} Status={} Latency={}ms",

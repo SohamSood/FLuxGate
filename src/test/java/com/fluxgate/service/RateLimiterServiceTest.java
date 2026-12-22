@@ -199,5 +199,40 @@ class RateLimiterServiceTest {
         }
         assertEquals(1, rateLimiterService.getTrackedIpCount());
     }
+
+    @Test
+    void testGlobalRateLimitProtectsAcrossDistinctIps() {
+        FluxGateProperties p = new FluxGateProperties();
+        p.getRateLimit().setEnabled(true);
+        p.getRateLimit().setCapacity(10);
+        p.getRateLimit().setRefillRatePerMinute(60);
+        p.getRateLimit().setGlobalCapacity(3);
+        p.getRateLimit().setGlobalRefillRatePerMinute(60);
+        RateLimiterService s = new RateLimiterService(p);
+
+        assertTrue(s.tryConsume("10.0.1.1").isAllowed());
+        assertTrue(s.tryConsume("10.0.1.2").isAllowed());
+        assertTrue(s.tryConsume("10.0.1.3").isAllowed());
+
+        // 4th request from a brand new IP must still be rejected by global limit
+        RateLimitResult r4 = s.tryConsume("10.0.1.4");
+        assertFalse(r4.isAllowed());
+        assertEquals(1, s.getTotalBlockedRequests());
+    }
+
+    @Test
+    void testTrackedIpsBoundedByMaxTrackedIps() {
+        FluxGateProperties p = new FluxGateProperties();
+        p.getRateLimit().setEnabled(true);
+        p.getRateLimit().setCapacity(5);
+        p.getRateLimit().setGlobalCapacity(0);
+        p.getRateLimit().setMaxTrackedIps(10);
+        RateLimiterService s = new RateLimiterService(p);
+
+        for (int i = 0; i < 25; i++) {
+            s.tryConsume("192.168.10." + i);
+        }
+        assertTrue(s.getTrackedIpCount() <= 10, "Tracked IP count should stay bounded");
+    }
 }
 
